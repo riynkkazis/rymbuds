@@ -25,7 +25,7 @@ class BasicBuds(
     private val scope: CoroutineScope,
     private val look: suspend () -> Pair<Boolean, Int?>,
 ) : Buds {
-    private val flow = MutableStateFlow(BudsState(name, "", Link.Connecting))
+    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting))
     override val state: StateFlow<BudsState> = flow
     private var job: Job? = null
 

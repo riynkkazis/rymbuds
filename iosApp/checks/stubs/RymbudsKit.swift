@@ -1,5 +1,5 @@
-// A stand-in for BlazbudsKit, the Kotlin framework, as Kotlin/Native shows it to Swift. Written by hand from
-// ui/src/iosMain/kotlin/com/blazify/buds/ui/Bridge.kt and MainViewController.kt: change it with them.
+// A stand-in for RymbudsKit, the Kotlin framework, as Kotlin/Native shows it to Swift. Written by hand from
+// ui/src/iosMain/kotlin/app/riynkk/rymbuds/ui/Bridge.kt and MainViewController.kt: change it with them.
 // Kotlin/Native's rules, which this follows:
 // - an interface becomes a class-bound protocol, a top-level function a static method on "<File>Kt", an object
 //   a class with a `shared` instance;

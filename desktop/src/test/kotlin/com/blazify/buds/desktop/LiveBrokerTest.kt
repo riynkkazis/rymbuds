@@ -16,17 +16,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Against a real broker, with demo earbuds: BLAZBUDS_LIVE_MQTT=host:port:user:password ./gradlew :desktop:test
+ * Against a real broker, with demo earbuds: RYMBUDS_LIVE_MQTT=host:port:user:password ./gradlew :desktop:test
  * --tests '*LiveBrokerTest*' --rerun. Skipped without it.
  */
 class LiveBrokerTest {
     @Test
     fun roundTrip() {
-        val live = System.getenv("BLAZBUDS_LIVE_MQTT")?.split(":") ?: return
+        val live = System.getenv("RYMBUDS_LIVE_MQTT")?.split(":") ?: return
         val (host, port) = live
         val user = live.getOrNull(2).orEmpty()
         val password = live.getOrNull(3).orEmpty()
-        val node = Preferences.userRoot().node("blazbuds-test/live-" + System.nanoTime())
+        val node = Preferences.userRoot().node("rymbuds-test/live-" + System.nanoTime())
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val buds = DemoBuds()
@@ -42,21 +42,21 @@ class LiveBrokerTest {
             val seen = ConcurrentHashMap<String, String>()
             val ha = MqttClient(host, port.toInt(), "ha-test", user.ifEmpty { null }, password.ifEmpty { null }, null) { t, p -> seen[t] = p }
             ha.connect()
-            ha.subscribe(listOf("homeassistant/+/blazbuds_aabbccddeeff/+/config", "blazbuds/aabbccddeeff/#"))
+            ha.subscribe(listOf("homeassistant/+/rymbuds_aabbccddeeff/+/config", "rymbuds/aabbccddeeff/#"))
             while (seen.size < 8 && System.currentTimeMillis() < end) Thread.sleep(50)
-            assertEquals("online", seen["blazbuds/aabbccddeeff/availability"])
-            assertTrue(seen.containsKey("homeassistant/select/blazbuds_aabbccddeeff/listening_mode/config"), seen.keys.toString())
-            assertTrue("\"mode\":\"Noise cancelling\"" in seen.getValue("blazbuds/aabbccddeeff/state"))
+            assertEquals("online", seen["rymbuds/aabbccddeeff/availability"])
+            assertTrue(seen.containsKey("homeassistant/select/rymbuds_aabbccddeeff/listening_mode/config"), seen.keys.toString())
+            assertTrue("\"mode\":\"Noise cancelling\"" in seen.getValue("rymbuds/aabbccddeeff/state"))
 
-            ha.publish("blazbuds/aabbccddeeff/mode/set", "Transparency", retain = false)
-            while ("Transparency" !in seen["blazbuds/aabbccddeeff/state"].orEmpty() && System.currentTimeMillis() < end) Thread.sleep(50)
+            ha.publish("rymbuds/aabbccddeeff/mode/set", "Transparency", retain = false)
+            while ("Transparency" !in seen["rymbuds/aabbccddeeff/state"].orEmpty() && System.currentTimeMillis() < end) Thread.sleep(50)
             assertEquals(ListeningMode.Transparency, buds.state.value.sound?.mode)
-            assertTrue("\"mode\":\"Transparency\"" in seen.getValue("blazbuds/aabbccddeeff/state"))
-            println("LIVE: ${seen.size} topics seen; state ${seen["blazbuds/aabbccddeeff/state"]}")
+            assertTrue("\"mode\":\"Transparency\"" in seen.getValue("rymbuds/aabbccddeeff/state"))
+            println("LIVE: ${seen.size} topics seen; state ${seen["rymbuds/aabbccddeeff/state"]}")
 
             settings.connect(false)
-            while (seen["blazbuds/aabbccddeeff/availability"] != "offline" && System.currentTimeMillis() < end) Thread.sleep(50)
-            assertEquals("offline", seen["blazbuds/aabbccddeeff/availability"])
+            while (seen["rymbuds/aabbccddeeff/availability"] != "offline" && System.currentTimeMillis() < end) Thread.sleep(50)
+            assertEquals("offline", seen["rymbuds/aabbccddeeff/availability"])
             ha.close(graceful = true)
         } finally {
             scope.cancel()

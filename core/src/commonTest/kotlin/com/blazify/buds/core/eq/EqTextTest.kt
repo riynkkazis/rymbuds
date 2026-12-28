@@ -52,7 +52,7 @@ class EqTextTest {
     fun anExportReadsBackAsTheSameSound() {
         val gains = listOf(3.0, 1.5, 0.0, -1.0, 0.5, 2.0, -2.0, 1.0)
         val text = EqText.export("Late night", gains, bands)
-        assertTrue(text.startsWith("# Blazbuds sound \"Late night\"\nPreamp: -"), text)
+        assertTrue(text.startsWith("# Rymbuds sound \"Late night\"\nPreamp: -"), text)
         assertEquals("Late night", EqText.name(text))
         val back = EqFit.fit(EqText.curve(text), bands, step = 0.5)
         val shift = back.zip(gains).map { (a, b) -> a - b }.average()

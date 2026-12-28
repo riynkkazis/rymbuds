@@ -9,10 +9,10 @@ class ReleaseNotesTest {
     private val notes = """
 <div align="center">
 
-### [![Download Blazbuds for Android](https://img.shields.io/badge/Download_Blazbuds_1.3.0-3DD5C3?style=for-the-badge)](https://github.com/x/y.apk)
+### [![Download Rymbuds for Android](https://img.shields.io/badge/Download_Rymbuds_1.3.0-3DD5C3?style=for-the-badge)](https://github.com/x/y.apk)
 
 **One app for your wireless earbuds, whatever brand they are.** That button gives you the Android app.
-On Linux, take [blazbuds_1.3.0_amd64.deb](https://github.com/x/y.deb)
+On Linux, take [rymbuds_1.3.0_amd64.deb](https://github.com/x/y.deb)
 
 </div>
 
@@ -29,7 +29,7 @@ On Linux, take [blazbuds_1.3.0_amd64.deb](https://github.com/x/y.deb)
 <summary>Checksums (SHA-256)</summary>
 
 ```
-222f9bc7  blazbuds-1.3.0.apk
+222f9bc7  rymbuds-1.3.0.apk
 ```
 </details>
 """.trimIndent()

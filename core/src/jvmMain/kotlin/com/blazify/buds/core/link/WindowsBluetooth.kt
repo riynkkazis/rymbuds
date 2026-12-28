@@ -110,7 +110,7 @@ object WindowsBluetooth : DesktopBluetooth {
                 if (step.compareAndSet(CONNECTING, GAVE_UP)) ws.closesocket(socket)
             } catch (_: InterruptedException) {
             }
-        }, "blazbuds-connect").apply { isDaemon = true; start() }
+        }, "rymbuds-connect").apply { isDaemon = true; start() }
         val result = ws.connect(socket, at, at.size)
         val error = if (result != 0) Native.getLastError() else 0
         val gaveUp = !step.compareAndSet(CONNECTING, DONE)

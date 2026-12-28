@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/logo.png" width="96" alt="Blazbuds logo">
+  <img src="docs/logo.png" width="96" alt="Rymbuds logo">
 </p>
 
-<h1 align="center">Blazbuds</h1>
+<h1 align="center">Rymbuds</h1>
 
 <p align="center">
   One app for your wireless earbuds, whatever brand they are.<br>
@@ -10,13 +10,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rajendra7169/blazbuds/releases/latest"><img src="docs/buttons/android.png" width="260" alt="Download for Android: the APK"></a>
-  <a href="https://github.com/rajendra7169/blazbuds/releases/latest"><img src="docs/buttons/linux.png" width="260" alt="Download for Linux: the DEB package"></a>
-  <a href="https://github.com/rajendra7169/blazbuds/releases/latest"><img src="docs/buttons/iphone.png" width="260" alt="Download for iPhone: the IPA to sideload"></a>
+  <a href="https://github.com/riynkkazis/rymbuds/releases/latest"><img src="docs/buttons/android.png" width="260" alt="Download for Android: the APK"></a>
+  <a href="https://github.com/riynkkazis/rymbuds/releases/latest"><img src="docs/buttons/linux.png" width="260" alt="Download for Linux: the DEB package"></a>
+  <a href="https://github.com/riynkkazis/rymbuds/releases/latest"><img src="docs/buttons/iphone.png" width="260" alt="Download for iPhone: the IPA to sideload"></a>
 </p>
 
 <p align="center">
-  <img src="docs/screens-1.png" width="820" alt="Blazbuds on a phone: Home with each earbud's and the case's battery, Sound with the presets, and touch controls drawn on an ear">
+  <img src="docs/screens-1.png" width="820" alt="Rymbuds on a phone: Home with each earbud's and the case's battery, Sound with the presets, and touch controls drawn on an ear">
 </p>
 
 ## Features
@@ -73,27 +73,27 @@ Missing yours? Use **Help › Request your earbuds** in the app.
 ## Download
 
 <p align="center">
-  <a href="https://github.com/rajendra7169/blazbuds/releases/latest"><img src="docs/buttons/android.png" width="260" alt="Download for Android: the APK"></a>
-  <a href="https://github.com/rajendra7169/blazbuds/releases/latest"><img src="docs/buttons/linux.png" width="260" alt="Download for Linux: the DEB package"></a>
-  <a href="https://github.com/rajendra7169/blazbuds/releases/latest"><img src="docs/buttons/iphone.png" width="260" alt="Download for iPhone: the IPA to sideload"></a>
+  <a href="https://github.com/riynkkazis/rymbuds/releases/latest"><img src="docs/buttons/android.png" width="260" alt="Download for Android: the APK"></a>
+  <a href="https://github.com/riynkkazis/rymbuds/releases/latest"><img src="docs/buttons/linux.png" width="260" alt="Download for Linux: the DEB package"></a>
+  <a href="https://github.com/riynkkazis/rymbuds/releases/latest"><img src="docs/buttons/iphone.png" width="260" alt="Download for iPhone: the IPA to sideload"></a>
 </p>
 
-On Linux, install the downloaded package with `sudo apt install ./blazbuds_1.3.0_amd64.deb`. Android needs version 8 or later. The app tells you when a new version is out.
+On Linux, install the downloaded package with `sudo apt install ./rymbuds_1.3.0_amd64.deb`. Android needs version 8 or later. The app tells you when a new version is out.
 
-On iPhone (iOS 17 or later), install the `.ipa` with SideStore, AltStore or LiveContainer. The first time, put the earbuds in the case, open the lid and hold the case button about 3 seconds until the light flashes, then tap **Look again**; after that Blazbuds finds them by itself. Close the brand's own app first, since only one app can control the earbuds at a time. Samsung's Galaxy Buds2 and newer can't be controlled from an iPhone.
+On iPhone (iOS 17 or later), install the `.ipa` with SideStore, AltStore or LiveContainer. The first time, put the earbuds in the case, open the lid and hold the case button about 3 seconds until the light flashes, then tap **Look again**; after that Rymbuds finds them by itself. Close the brand's own app first, since only one app can control the earbuds at a time. Samsung's Galaxy Buds2 and newer can't be controlled from an iPhone.
 
 ## On a computer
 
-While Blazbuds runs (the tray is enough), a terminal can ask it too:
+While Rymbuds runs (the tray is enough), a terminal can ask it too:
 
 ```
-blazbuds status            Liberty 4 NC  L 80%  R 80%  case 60%  Noise cancelling
-blazbuds battery --json    the batteries as JSON
-blazbuds mode transparency anc, transparency or normal
-blazbuds scene focus       focus, commute, flight, talk or relax
+rymbuds status            Liberty 4 NC  L 80%  R 80%  case 60%  Noise cancelling
+rymbuds battery --json    the batteries as JSON
+rymbuds mode transparency anc, transparency or normal
+rymbuds scene focus       focus, commute, flight, talk or relax
 ```
 
-On Linux the app adds the `blazbuds` command to `~/.local/bin` when that folder is on your PATH; otherwise use `/opt/blazbuds/bin/Blazbuds`.
+On Linux the app adds the `rymbuds` command to `~/.local/bin` when that folder is on your PATH; otherwise use `/opt/rymbuds/bin/Rymbuds`.
 
 **Home Assistant:** Settings › Home Assistant connects to your MQTT broker (the Mosquitto add-on works) and your earbuds appear by themselves as a device with their batteries, whether they're connected, and the listening mode and scenes to change from your dashboards and automations.
 
@@ -105,4 +105,4 @@ No ads, no account and no tracking. The app talks to your earbuds and goes onlin
 
 GNU General Public License 3.0. See [LICENSE](LICENSE).
 
-Blazbuds is not made by or connected with Anker, Soundcore, Honor, Huawei, Samsung, Sony, Nothing, OnePlus, OPPO, realme or Ultima.
+Rymbuds is not made by or connected with Anker, Soundcore, Honor, Huawei, Samsung, Sony, Nothing, OnePlus, OPPO, realme or Ultima.

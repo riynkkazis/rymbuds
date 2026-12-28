@@ -37,7 +37,7 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 /**
- * The Blazbuds mark: one earbud, a round head with a stem and a sound wave, on a 1000-unit square. The outline is a single line all the
+ * The Rymbuds mark: one earbud, a round head with a stem and a sound wave, on a 1000-unit square. The outline is a single line all the
  * way round, so the loader can run along it; the app icon fills it and cuts the opening out of the head.
  */
 object LogoShape {

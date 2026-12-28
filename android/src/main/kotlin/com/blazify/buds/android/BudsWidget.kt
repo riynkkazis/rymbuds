@@ -30,7 +30,7 @@ class BudsWidget : AppWidgetProvider() {
         private fun views(context: Context): RemoteViews {
             val snap = Remote.snapshot()
             val views = RemoteViews(context.packageName, R.layout.widget_buds)
-            views.setTextViewText(R.id.name, snap?.name?.removePrefix("soundcore ") ?: "Blazbuds")
+            views.setTextViewText(R.id.name, snap?.name?.removePrefix("soundcore ") ?: "Rymbuds")
             fun level(value: Int?) = if (value == null || value < 0) "–" else "$value%"
             views.setTextViewText(R.id.left, level(snap?.left))
             views.setTextViewText(R.id.case_level, level(snap?.case))

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Long-press the app icon for these; Google Assistant can open them by name too
-     ("Hey Google, open noise cancelling on Blazbuds"). -->
+     ("Hey Google, open noise cancelling on Rymbuds"). -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
 
     <capability android:name="actions.intent.OPEN_APP_FEATURE">
@@ -18,7 +18,7 @@
         android:icon="@drawable/ic_shortcut_cancelling"
         android:shortcutShortLabel="@string/shortcut_cancelling"
         android:shortcutLongLabel="@string/shortcut_cancelling">
-        <intent android:action="android.intent.action.VIEW" android:data="blazbuds://mode/noise-cancelling"
+        <intent android:action="android.intent.action.VIEW" android:data="rymbuds://mode/noise-cancelling"
             android:targetPackage="com.blazify.buds" android:targetClass="com.blazify.buds.android.ActionActivity" />
         <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
             <parameter-binding android:key="feature" android:value="@array/feature_cancelling" />
@@ -31,7 +31,7 @@
         android:icon="@drawable/ic_shortcut_transparency"
         android:shortcutShortLabel="@string/shortcut_transparency"
         android:shortcutLongLabel="@string/shortcut_transparency">
-        <intent android:action="android.intent.action.VIEW" android:data="blazbuds://mode/transparency"
+        <intent android:action="android.intent.action.VIEW" android:data="rymbuds://mode/transparency"
             android:targetPackage="com.blazify.buds" android:targetClass="com.blazify.buds.android.ActionActivity" />
         <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
             <parameter-binding android:key="feature" android:value="@array/feature_transparency" />
@@ -44,7 +44,7 @@
         android:icon="@drawable/ic_shortcut_normal"
         android:shortcutShortLabel="@string/shortcut_normal"
         android:shortcutLongLabel="@string/shortcut_normal">
-        <intent android:action="android.intent.action.VIEW" android:data="blazbuds://mode/normal"
+        <intent android:action="android.intent.action.VIEW" android:data="rymbuds://mode/normal"
             android:targetPackage="com.blazify.buds" android:targetClass="com.blazify.buds.android.ActionActivity" />
         <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
             <parameter-binding android:key="feature" android:value="@array/feature_normal" />
@@ -57,7 +57,7 @@
         android:icon="@drawable/ic_shortcut_find"
         android:shortcutShortLabel="@string/shortcut_find"
         android:shortcutLongLabel="@string/shortcut_find_long">
-        <intent android:action="android.intent.action.VIEW" android:data="blazbuds://find"
+        <intent android:action="android.intent.action.VIEW" android:data="rymbuds://find"
             android:targetPackage="com.blazify.buds" android:targetClass="com.blazify.buds.android.ActionActivity" />
         <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
             <parameter-binding android:key="feature" android:value="@array/feature_find" />

@@ -36,7 +36,7 @@ data class BrokerConfig(val host: String, val port: Int, val username: String, v
  * Settings › Home Assistant, kept on this computer: the broker, the login, and whether to connect. Off until switched
  * on. The fields can be edited only while it is off, so a half-typed address is never tried.
  */
-class HaSettings(private val store: Preferences = Preferences.userRoot().node("blazbuds/home_assistant")) {
+class HaSettings(private val store: Preferences = Preferences.userRoot().node("rymbuds/home_assistant")) {
     var host by mutableStateOf(store.get(HOST, ""))
         private set
     var port by mutableStateOf(store.get(PORT, "1883"))
@@ -49,7 +49,7 @@ class HaSettings(private val store: Preferences = Preferences.userRoot().node("b
         private set
 
     /** This computer's own name with the broker, made once. */
-    val clientId: String = store.get(CLIENT_ID, null) ?: ("blazbuds-" + java.util.UUID.randomUUID().toString().take(8)).also { store.put(CLIENT_ID, it) }
+    val clientId: String = store.get(CLIENT_ID, null) ?: ("rymbuds-" + java.util.UUID.randomUUID().toString().take(8)).also { store.put(CLIENT_ID, it) }
 
     private val config = MutableStateFlow(current())
 
@@ -83,7 +83,7 @@ class HaSettings(private val store: Preferences = Preferences.userRoot().node("b
 }
 
 /**
- * The topics and Home Assistant's MQTT discovery messages for one pair: one device, "Blazbuds – <name>", with the
+ * The topics and Home Assistant's MQTT discovery messages for one pair: one device, "Rymbuds – <name>", with the
  * batteries, the listening mode and the scenes to pick, and whether the earbuds are connected.
  */
 object HaDiscovery {
@@ -93,7 +93,7 @@ object HaDiscovery {
     /** A pair's id in topics: its Bluetooth address in plain hex, so it stays the same across names and restarts. */
     fun id(address: String): String = address.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "earbuds" }
 
-    fun base(id: String) = "blazbuds/$id"
+    fun base(id: String) = "rymbuds/$id"
     fun availability(id: String) = "${base(id)}/availability"
     fun state(id: String) = "${base(id)}/state"
     fun modeCommand(id: String) = "${base(id)}/mode/set"
@@ -102,22 +102,22 @@ object HaDiscovery {
     /** Discovery topic to config, in order. An empty map entry list means nothing is known yet. */
     fun configs(id: String, s: BudsState): Map<String, String> {
         val device = linkedMapOf<String, Any?>(
-            "identifiers" to listOf("blazbuds_$id"),
-            "name" to "Blazbuds – ${s.name}",
+            "identifiers" to listOf("rymbuds_$id"),
+            "name" to "Rymbuds – ${s.name}",
             "model" to s.model.ifBlank { null },
             "sw_version" to s.firmware,
         ).filterValues { it != null }
-        val origin = mapOf("name" to "Blazbuds", "sw" to VERSION, "url" to "https://github.com/rajendra7169/blazbuds")
+        val origin = mapOf("name" to "Rymbuds", "sw" to VERSION, "url" to "https://github.com/riynkkazis/rymbuds")
         fun entity(component: String, key: String, fields: Map<String, Any?>): Pair<String, String> {
             val config = linkedMapOf<String, Any?>(
-                "unique_id" to "blazbuds_${id}_$key",
+                "unique_id" to "rymbuds_${id}_$key",
                 "availability_topic" to availability(id),
                 "state_topic" to state(id),
             )
             config += fields
             config["device"] = device
             config["origin"] = origin
-            return "$PREFIX/$component/blazbuds_$id/$key/config" to Json.write(config)
+            return "$PREFIX/$component/rymbuds_$id/$key/config" to Json.write(config)
         }
         fun battery(key: String, name: String) = entity(
             "sensor", key,
@@ -277,12 +277,12 @@ class HomeAssistant(
             client.subscribe(listOf(HaDiscovery.modeCommand(id), HaDiscovery.sceneCommand(id), HaDiscovery.HA_STATUS))
             client.publish(availability, "online", retain = true)
             val publisher = Publisher(client, id)
-            shown.value = HaStatus("Connected. In Home Assistant: Blazbuds – ${buds.state.value.name}.", good = true)
+            shown.value = HaStatus("Connected. In Home Assistant: Rymbuds – ${buds.state.value.name}.", good = true)
             val jobs = listOf(
                 launch {
                     buds.state.collect { state ->
                         publisher.show(state, lastCase(state.name))
-                        shown.value = HaStatus("Connected. In Home Assistant: Blazbuds – ${state.name}.", good = true)
+                        shown.value = HaStatus("Connected. In Home Assistant: Rymbuds – ${state.name}.", good = true)
                     }
                 },
                 launch {

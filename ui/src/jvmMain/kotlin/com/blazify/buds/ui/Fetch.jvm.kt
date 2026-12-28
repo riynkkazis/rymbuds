@@ -12,7 +12,7 @@ actual suspend fun fetchText(url: String): String? = withContext(Dispatchers.IO)
         connection.connectTimeout = 10_000
         connection.readTimeout = 10_000
         connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.setRequestProperty("User-Agent", "Blazbuds")
+        connection.setRequestProperty("User-Agent", "Rymbuds")
         try {
             if (connection.responseCode != 200) null else connection.inputStream.bufferedReader().use { it.readText() }
         } finally {

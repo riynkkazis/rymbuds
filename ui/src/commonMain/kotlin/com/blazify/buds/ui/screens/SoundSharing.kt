@@ -90,7 +90,7 @@ fun ShareSoundDialog(sound: SavedSound, share: (String) -> Unit, close: () -> Un
         },
         confirmButton = {
             Choice("Share", true, icon = BudsIcons.Share) {
-                share("My Blazbuds sound \"${sound.name}\". In Blazbuds, open Sound › Custom › Add a code and paste:\n$code")
+                share("My Rymbuds sound \"${sound.name}\". In Rymbuds, open Sound › Custom › Add a code and paste:\n$code")
             }
         },
         dismissButton = { Choice("Close", false, onClick = close) },
@@ -104,7 +104,7 @@ sealed interface GalleryState {
     data class Ready(val sounds: List<SharedSound>) : GalleryState
 }
 
-/** Sounds by others, read from Blazbuds' repository only now that it is opened. */
+/** Sounds by others, read from Rymbuds' repository only now that it is opened. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun GallerySheet(bands: List<Int>, close: () -> Unit, pick: (SharedSound) -> Unit) {
@@ -135,7 +135,7 @@ fun GalleryContent(state: GalleryState, bands: List<Int>, retry: () -> Unit, pic
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Sounds by others", style = MaterialTheme.typography.titleLarge, color = palette.text)
-        Hint("Shared by people who use Blazbuds. Only sounds made for your earbuds' bands are shown. Tap one to add it to your sounds.")
+        Hint("Shared by people who use Rymbuds. Only sounds made for your earbuds' bands are shown. Tap one to add it to your sounds.")
         when (state) {
             GalleryState.Loading -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                 androidx.compose.material3.CircularProgressIndicator(color = palette.accent)

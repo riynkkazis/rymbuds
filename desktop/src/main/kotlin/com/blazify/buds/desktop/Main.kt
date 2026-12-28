@@ -68,7 +68,7 @@ object DesktopPlatform : Platform {
     /** A desktop notification: the system's own notifier on Linux, a notice from the tray icon on Windows. */
     override fun notify(title: String, text: String) {
         if (!windows) {
-            runCatching { ProcessBuilder("notify-send", "-a", "Blazbuds", "-i", "audio-headphones", title, text).start() }
+            runCatching { ProcessBuilder("notify-send", "-a", "Rymbuds", "-i", "audio-headphones", title, text).start() }
             return
         }
         tray?.let { it.sendNotification(Notification(title, text, Notification.Type.Info)); return }
@@ -76,7 +76,7 @@ object DesktopPlatform : Platform {
         runCatching {
             if (!java.awt.SystemTray.isSupported()) return
             val image = java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-            val icon = java.awt.TrayIcon(image, "Blazbuds")
+            val icon = java.awt.TrayIcon(image, "Rymbuds")
             java.awt.SystemTray.getSystemTray().add(icon)
             icon.displayMessage(title, text, java.awt.TrayIcon.MessageType.INFO)
             javax.swing.Timer(10_000) { java.awt.SystemTray.getSystemTray().remove(icon) }.apply { isRepeats = false; start() }
@@ -152,7 +152,7 @@ object DesktopPlatform : Platform {
         com.blazify.buds.core.catalog.Family.None -> {
             // Unknown earbuds: try JieLi's login once (many budget pairs use that chip), remember, else the basics.
             val basic = { BasicBuds(device.name, scope) { bluetooth.info(device.address) }.also { it.start() } }
-            val store = java.util.prefs.Preferences.userRoot().node("blazbuds/tried")
+            val store = java.util.prefs.Preferences.userRoot().node("rymbuds/tried")
             val key = "jieli_" + device.address.replace(":", "")
             val open = { bluetooth.open(device.address, com.blazify.buds.core.huawei.HuaweiBuds.SERIAL) }
             when (store.get(key, null)) {
@@ -197,7 +197,7 @@ object DesktopPlatform : Platform {
             }
             line.stop()
             line.close()
-        }, "blazbuds-room").apply { isDaemon = true }.start()
+        }, "rymbuds-room").apply { isDaemon = true }.start()
         return { going.set(false) }
     }
 
@@ -270,7 +270,7 @@ private fun BudsState.batteryLine(): String {
 
 /**
  * The name Linux desktops match a window to its menu entry by. Java would call it after the main class, so GNOME's
- * dash and Alt+Tab showed a plain gear; giving it the menu entry's own name ("blazbuds-Blazbuds", as the package
+ * dash and Alt+Tab showed a plain gear; giving it the menu entry's own name ("rymbuds-Rymbuds", as the package
  * installs it) brings the logo back. Must run before the first window opens.
  */
 private fun nameTheWindowClass() {
@@ -278,14 +278,14 @@ private fun nameTheWindowClass() {
     runCatching {
         // The toolkit picks its own name as it starts, so start it first, then rename it before any window exists.
         val toolkit = java.awt.Toolkit.getDefaultToolkit()
-        toolkit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, "blazbuds-Blazbuds")
+        toolkit.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, "rymbuds-Rymbuds")
     }
 }
 
 fun main(args: Array<String>) {
-    // `blazbuds battery` and the rest: asked of the running app, answered, and gone, before any window code.
+    // `rymbuds battery` and the rest: asked of the running app, answered, and gone, before any window code.
     if (Cli.wants(args)) kotlin.system.exitProcess(Cli.run(args))
-    // One Blazbuds at a time: two would fight over the earbuds, which let only one app talk to them. Opened again,
+    // One Rymbuds at a time: two would fight over the earbuds, which let only one app talk to them. Opened again,
     // it asks the one already running to show its window, and leaves.
     if (!OneCopy.claim(args)) return
     Thread({ Cli.linkIntoPath() }, "terminal-link").apply { isDaemon = true }.start()
@@ -294,7 +294,7 @@ fun main(args: Array<String>) {
 }
 
 /**
- * Keeps Blazbuds to a single copy on the computer. The first copy listens on a small local port that only this
+ * Keeps Rymbuds to a single copy on the computer. The first copy listens on a small local port that only this
  * computer can reach; a second one finds it busy, sends "show" and quits, and the first brings its window up. The
  * command line asks its questions on the same port (see [Control]).
  */
@@ -325,7 +325,7 @@ private object OneCopy {
             }, "one-copy").apply { isDaemon = true }.start()
             return true
         }
-        // The port is taken. Leave only if it is Blazbuds that answers; anything else, start as usual.
+        // The port is taken. Leave only if it is Rymbuds that answers; anything else, start as usual.
         val found = runCatching {
             java.net.Socket().use { socket ->
                 socket.connect(java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), PORT), 1_000)
@@ -376,7 +376,7 @@ private fun app(args: Array<String>) = application {
         Tray(
             state = trayState,
             icon = AppIcon,
-            tooltip = state?.let { "${it.name}: ${it.batteryLine()}" } ?: "Blazbuds",
+            tooltip = state?.let { "${it.name}: ${it.batteryLine()}" } ?: "Rymbuds",
             onAction = { panel = !panel },
             menu = {
                 Item(state?.batteryLine() ?: "No earbuds chosen", enabled = false, onClick = {})
@@ -387,7 +387,7 @@ private fun app(args: Array<String>) = application {
                     }
                 }
                 Separator()
-                Item("Open Blazbuds", onClick = { shown = true })
+                Item("Open Rymbuds", onClick = { shown = true })
                 Item("Quit", onClick = ::exitApplication)
             },
         )
@@ -397,7 +397,7 @@ private fun app(args: Array<String>) = application {
         Window(
             onCloseRequest = { if (trayWorks) shown = false else exitApplication() },
             state = windowState,
-            title = "Blazbuds",
+            title = "Rymbuds",
             icon = AppIcon,
         ) {
             // Never narrower or shorter than the phone layout, so nothing breaks.
@@ -437,7 +437,7 @@ private fun app(args: Array<String>) = application {
         Window(
             onCloseRequest = { greet = false },
             state = greetState,
-            title = "Blazbuds",
+            title = "Rymbuds",
             icon = AppIcon,
             undecorated = true,
             transparent = true,
@@ -463,7 +463,7 @@ private fun app(args: Array<String>) = application {
         Window(
             onCloseRequest = { panel = false },
             state = panelState,
-            title = "Blazbuds",
+            title = "Rymbuds",
             icon = AppIcon,
             undecorated = true,
             resizable = false,

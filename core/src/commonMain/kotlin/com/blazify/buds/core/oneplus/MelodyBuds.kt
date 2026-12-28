@@ -732,7 +732,7 @@ class MelodyBuds(
 
     companion object {
         /** The name of the curve the app makes on the earbuds when they have room for one. */
-        const val OWN_CURVE = "Blazbuds"
+        const val OWN_CURVE = "Rymbuds"
 
         private const val ON_CALL = 0x06
         private const val CUSTOM_EQ_NEWS = 0x0506

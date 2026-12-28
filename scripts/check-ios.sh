@@ -49,7 +49,7 @@ echo "Type-checking the Swift against the stand-ins…"
 MODS="$(mktemp -d)"
 trap 'rm -rf "$MODS"' EXIT
 built=1
-for module in UIKit SwiftUI CoreBluetooth ExternalAccessory BlazbudsKit; do
+for module in UIKit SwiftUI CoreBluetooth ExternalAccessory RymbudsKit; do
     if ! "$SWIFTC" -swift-version 5 -parse-as-library -emit-module -module-name "$module" -I "$MODS" \
         "iosApp/checks/stubs/$module.swift" -emit-module-path "$MODS/$module.swiftmodule" 2>&1; then
         echo "  the $module stand-in doesn't build"
@@ -77,7 +77,7 @@ kotlin = "".join(pathlib.Path(p).read_text() for p in [
     "ui/src/iosMain/kotlin/com/blazify/buds/ui/Bridge.kt",
     "ui/src/iosMain/kotlin/com/blazify/buds/ui/MainViewController.kt",
 ])
-stub = pathlib.Path("iosApp/checks/stubs/BlazbudsKit.swift").read_text()
+stub = pathlib.Path("iosApp/checks/stubs/RymbudsKit.swift").read_text()
 problems = []
 for name in sorted(set(re.findall(r"^\s*(?:override\s+)?fun\s+([A-Za-z]\w*)\s*\(", kotlin, re.M))):
     if re.match(r"(new|copy|alloc|init|mutableCopy)([A-Z]|$)", name):

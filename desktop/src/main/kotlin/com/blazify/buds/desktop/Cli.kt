@@ -8,7 +8,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 
 /**
- * `blazbuds battery`, `blazbuds mode anc` and the rest: the earbuds from a terminal. Only one program can hold the
+ * `rymbuds battery`, `rymbuds mode anc` and the rest: the earbuds from a terminal. Only one program can hold the
  * earbuds' control link, so these ask the running app over its local port instead of opening the earbuds themselves.
  * Runs before any window code, and starts nothing when the app isn't running.
  */
@@ -49,7 +49,7 @@ object Cli {
             }
         }
         if (answer["ok"] != true) {
-            if (json) out.println(Json.write(answer)) else err.println(answer["error"] ?: "Blazbuds couldn't do that.")
+            if (json) out.println(Json.write(answer)) else err.println(answer["error"] ?: "Rymbuds couldn't do that.")
             return 1
         }
         if (json) {
@@ -82,11 +82,11 @@ object Cli {
             socket.getOutputStream().flush()
             val reader = socket.getInputStream().bufferedReader()
             if (reader.readLine() != ControlPort.HELLO) {
-                Asked.Failed("Another program is using Blazbuds' port $port, so Blazbuds can't be reached.", NOT_RUNNING)
+                Asked.Failed("Another program is using Rymbuds' port $port, so Rymbuds can't be reached.", NOT_RUNNING)
             } else {
                 val text = reader.readLine()
                 if (text == null) {
-                    Asked.Failed("The Blazbuds that's running is too old for commands. Update it, then try again.", 1)
+                    Asked.Failed("The Rymbuds that's running is too old for commands. Update it, then try again.", 1)
                 } else {
                     @Suppress("UNCHECKED_CAST")
                     Asked.Answer(Json.read(text) as Map<String, Any?>)
@@ -94,9 +94,9 @@ object Cli {
             }
         }
     } catch (_: ConnectException) {
-        Asked.Failed("Blazbuds isn't running. Open it (sitting in the tray is enough), then try again.", NOT_RUNNING)
+        Asked.Failed("Rymbuds isn't running. Open it (sitting in the tray is enough), then try again.", NOT_RUNNING)
     } catch (_: SocketTimeoutException) {
-        Asked.Failed("Blazbuds didn't answer in time. Try again.", 1)
+        Asked.Failed("Rymbuds didn't answer in time. Try again.", 1)
     }
 
     private fun battery(answer: Map<String, Any?>, which: String): Map<*, *>? = (answer["battery"] as Map<*, *>?)?.get(which) as Map<*, *>?
@@ -147,8 +147,8 @@ object Cli {
     ) + ((answer["battery"] as Map<*, *>?)?.entries?.associate { it.key.toString() to it.value } ?: emptyMap())
 
     /**
-     * Makes `blazbuds` a terminal command on Linux. The package installs the app in /opt, off the PATH, so the
-     * installed app links itself into ~/.local/bin when that folder is on the PATH and no other `blazbuds` is.
+     * Makes `rymbuds` a terminal command on Linux. The package installs the app in /opt, off the PATH, so the
+     * installed app links itself into ~/.local/bin when that folder is on the PATH and no other `rymbuds` is.
      * A link it made before is pointed at the app again after a move; nothing else there is touched.
      */
     fun linkIntoPath(
@@ -162,7 +162,7 @@ object Cli {
         val bin = java.io.File(home, ".local/bin").absoluteFile
         val path = pathVariable.split(java.io.File.pathSeparator).filter { it.isNotBlank() }.map { java.io.File(it).absoluteFile }
         if (!bin.isDirectory || bin !in path) return@runCatching
-        val link = bin.toPath().resolve("blazbuds")
+        val link = bin.toPath().resolve("rymbuds")
         if (java.nio.file.Files.isSymbolicLink(link)) {
             val target = java.nio.file.Files.readSymbolicLink(link)
             if (target == launcher.toPath()) return@runCatching
@@ -170,24 +170,24 @@ object Cli {
             java.nio.file.Files.delete(link)
         } else if (java.nio.file.Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             return@runCatching
-        } else if (path.any { it != bin && java.io.File(it, "blazbuds").canExecute() }) {
+        } else if (path.any { it != bin && java.io.File(it, "rymbuds").canExecute() }) {
             return@runCatching
         }
         java.nio.file.Files.createSymbolicLink(link, launcher.toPath())
     }
 
     val HELP = """
-        |Blazbuds from the terminal. The app has to be running; sitting in the tray is enough.
+        |Rymbuds from the terminal. The app has to be running; sitting in the tray is enough.
         |
-        |  blazbuds status [--json]          name, batteries and listening mode
-        |  blazbuds battery [--json]         left, right and case battery
-        |  blazbuds mode [anc|transparency|normal]
+        |  rymbuds status [--json]          name, batteries and listening mode
+        |  rymbuds battery [--json]         left, right and case battery
+        |  rymbuds mode [anc|transparency|normal]
         |                                    show the listening mode, or change it
-        |  blazbuds scene [<name>]           list the scenes, or put one on (focus, commute, flight, talk, relax)
-        |  blazbuds preset [<name or number>]
+        |  rymbuds scene [<name>]           list the scenes, or put one on (focus, commute, flight, talk, relax)
+        |  rymbuds preset [<name or number>]
         |                                    list the sound presets, or pick one
         |
-        |Exit codes: 0 done, 1 not done (the reason is printed), 2 Blazbuds isn't running.
+        |Exit codes: 0 done, 1 not done (the reason is printed), 2 Rymbuds isn't running.
         |
     """.trimMargin()
 }

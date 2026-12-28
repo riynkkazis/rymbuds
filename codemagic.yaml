@@ -4,7 +4,7 @@
 # It runs on Codemagic's machines only when started from Codemagic, never as a GitHub workflow.
 workflows:
   ios-unsigned:
-    name: Blazbuds iOS (unsigned)
+    name: Rymbuds iOS (unsigned)
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -33,8 +33,8 @@ workflows:
           set -o pipefail
           cd iosApp
           xcodebuild \
-            -project Blazbuds.xcodeproj \
-            -scheme Blazbuds \
+            -project Rymbuds.xcodeproj \
+            -scheme Rymbuds \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
@@ -54,7 +54,7 @@ workflows:
 
       - name: Check the app carries the shared pictures and font
         script: |
-          APP=iosApp/build/Build/Products/Release-iphoneos/Blazbuds.app
+          APP=iosApp/build/Build/Products/Release-iphoneos/Rymbuds.app
           if [ -d "$APP/compose-resources" ]; then
             find "$APP/compose-resources" -type f | head -5
             echo "compose-resources: $(find "$APP/compose-resources" -type f | wc -l) files"
@@ -64,15 +64,15 @@ workflows:
           fi
 
       - name: Fix __LINKEDIT so third-party signing survives
-        script: python3 iosApp/scripts/fix_linkedit.py iosApp/build/Build/Products/Release-iphoneos/Blazbuds.app/Blazbuds
+        script: python3 iosApp/scripts/fix_linkedit.py iosApp/build/Build/Products/Release-iphoneos/Rymbuds.app/Rymbuds
 
       - name: Package into an .ipa
         script: |
           cd iosApp/build/Build/Products/Release-iphoneos
           mkdir -p Payload
-          cp -R Blazbuds.app Payload/
-          zip -qr "$CM_BUILD_DIR/Blazbuds.ipa" Payload
+          cp -R Rymbuds.app Payload/
+          zip -qr "$CM_BUILD_DIR/Rymbuds.ipa" Payload
     artifacts:
-      - Blazbuds.ipa
+      - Rymbuds.ipa
       # Kept whatever happens, so a failure can be read in full rather than through a console that truncates.
       - xcodebuild.log

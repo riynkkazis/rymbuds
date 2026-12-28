@@ -11,11 +11,11 @@ import java.net.URI
 import kotlin.system.exitProcess
 
 /**
- * The new version put in by Blazbuds itself, on a computer where it was installed from the .deb.
+ * The new version put in by Rymbuds itself, on a computer where it was installed from the .deb.
  *
- * The package is fetched with its progress shown, then Blazbuds closes and a small script it leaves behind waits for
+ * The package is fetched with its progress shown, then Rymbuds closes and a small script it leaves behind waits for
  * it to be gone and hands the package to the system's own installer, which asks for the password in its usual window.
- * The result is exactly what installing by hand would leave, and Blazbuds opens again afterwards — the old version if
+ * The result is exactly what installing by hand would leave, and Rymbuds opens again afterwards — the old version if
  * the password was refused. What the script says goes in a log beside the download.
  */
 object SelfUpdate : UpdateInstaller {
@@ -27,7 +27,7 @@ object SelfUpdate : UpdateInstaller {
     }
 
     private val fromDeb: Boolean by lazy {
-        linux && launcher?.startsWith("/opt/blazbuds/") == true && listOf("/usr/bin/pkexec", "/bin/pkexec").any { File(it).exists() }
+        linux && launcher?.startsWith("/opt/rymbuds/") == true && listOf("/usr/bin/pkexec", "/bin/pkexec").any { File(it).exists() }
     }
 
     override fun canInstall(release: Release): Boolean = fromDeb && deb(release) != null
@@ -45,7 +45,7 @@ object SelfUpdate : UpdateInstaller {
 
     private fun folder(version: String): File {
         val cache = System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() } ?: (System.getProperty("user.home") + "/.cache")
-        return File(cache, "blazbuds/updates/$version").apply { mkdirs() }
+        return File(cache, "rymbuds/updates/$version").apply { mkdirs() }
     }
 
     /** Fetches the package, carrying on from what is already there after a dropped connection. */
@@ -60,7 +60,7 @@ object SelfUpdate : UpdateInstaller {
                     connectTimeout = 15_000
                     readTimeout = 30_000
                     instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "Blazbuds")
+                    setRequestProperty("User-Agent", "Rymbuds")
                     if (have > 0) setRequestProperty("Range", "bytes=$have-")
                 }
                 try {
@@ -96,10 +96,10 @@ object SelfUpdate : UpdateInstaller {
         throw last ?: IllegalStateException("no answer")
     }
 
-    /** Leaves the script behind, starts it in a session of its own so it outlives this one, and closes Blazbuds. */
+    /** Leaves the script behind, starts it in a session of its own so it outlives this one, and closes Rymbuds. */
     private fun closeAndInstall(file: File): Nothing {
         val pid = ProcessHandle.current().pid()
-        val app = launcher ?: "/opt/blazbuds/bin/Blazbuds"
+        val app = launcher ?: "/opt/rymbuds/bin/Rymbuds"
         val script = File(file.parentFile, "install.sh")
         script.writeText(
             "#!/bin/sh\n" +

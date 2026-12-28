@@ -21,7 +21,7 @@ kotlin {
     // The iPhone app: the same screens, linked into the Xcode app as one framework.
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
-            baseName = "BlazbudsKit"
+            baseName = "RymbudsKit"
             isStatic = true
         }
     }

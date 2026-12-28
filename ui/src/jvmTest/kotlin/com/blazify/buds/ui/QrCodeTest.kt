@@ -36,7 +36,7 @@ class QrCodeTest {
     fun everySizeReadsBack() {
         // From the smallest code to version 15, with the version blocks that come from version 7 on.
         listOf(1, 10, 14, 40, 80, 120, 150, 200, 260, 330, 370).forEach { n ->
-            val text = (0 until n).map { "BLAZBUDS-EQ:éq0123456789"[it % 24] }.joinToString("")
+            val text = (0 until n).map { "RYMBUDS-EQ:éq0123456789"[it % 24] }.joinToString("")
             val code = QrCode.encode(text)!!
             assertEquals(text, read(code), "$n characters, version ${code.version}, mask ${code.mask}")
         }

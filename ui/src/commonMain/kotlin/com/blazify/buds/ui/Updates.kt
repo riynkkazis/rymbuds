@@ -4,8 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
-/** Where Blazbuds is published, and the page for anything else from its maker. */
-const val REPO = "rajendra7169/blazbuds"
+/** Where Rymbuds is published, and the page for anything else from its maker. */
+const val REPO = "rajendra7169/rymbuds"
 const val REPO_URL = "https://github.com/$REPO"
 const val PROFILE_URL = "https://github.com/rajendra7169"
 

@@ -208,7 +208,7 @@ class ConnectReceiver : BroadcastReceiver() {
     }
 }
 
-private const val TAG = "BlazbudsConnect"
+private const val TAG = "RymbudsConnect"
 
 @Suppress("DEPRECATION")
 private fun intentDevice(intent: Intent): BluetoothDevice? =

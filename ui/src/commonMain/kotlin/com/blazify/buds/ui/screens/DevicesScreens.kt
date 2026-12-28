@@ -290,7 +290,7 @@ fun AddDeviceScreen(openSettings: (() -> Unit)?, lookAgain: () -> Unit, back: ()
                 Spacer(Modifier.height(6.dp))
                 Text(IPHONE_FIRST_TIME, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                 Spacer(Modifier.height(4.dp))
-                Hint("After that Blazbuds finds them by itself whenever they're connected.")
+                Hint("After that Rymbuds finds them by itself whenever they're connected.")
             }
         }
         Panel {

@@ -18,7 +18,7 @@ actual suspend fun fetchText(url: String): String? {
     val request = NSMutableURLRequest.requestWithURL(address).apply {
         setTimeoutInterval(10.0)
         setValue("application/vnd.github+json", forHTTPHeaderField = "Accept")
-        setValue("Blazbuds", forHTTPHeaderField = "User-Agent")
+        setValue("Rymbuds", forHTTPHeaderField = "User-Agent")
     }
     return suspendCancellableCoroutine { done ->
         val task = NSURLSession.sharedSession.dataTaskWithRequest(request) { data, response, error ->

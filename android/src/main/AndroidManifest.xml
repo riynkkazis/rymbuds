@@ -10,7 +10,7 @@
          restart (it also wakes the automations set for a time of day). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Only to ask GitHub whether a newer Blazbuds is out; can be switched off in Settings. -->
+    <!-- Only to ask GitHub whether a newer Rymbuds is out; can be switched off in Settings. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The card that greets the earbuds as they connect, over whatever is on screen; asked for in Settings. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -20,9 +20,9 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="Blazbuds"
+        android:label="Rymbuds"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Blazbuds">
+        android:theme="@style/Theme.Rymbuds">
         <activity
             android:name=".android.MainActivity"
             android:exported="true"
@@ -36,7 +36,7 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- blazbuds:// links from shortcuts, the Assistant and automation apps: makes the change and closes. -->
+        <!-- rymbuds:// links from shortcuts, the Assistant and automation apps: makes the change and closes. -->
         <activity
             android:name=".android.ActionActivity"
             android:exported="true"
@@ -48,7 +48,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="blazbuds" />
+                <data android:scheme="rymbuds" />
             </intent-filter>
         </activity>
 

@@ -29,20 +29,20 @@ compose.desktop {
         jvmArgs("-Xmx160m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.Msi, TargetFormat.Exe)
-            packageName = "Blazbuds"
+            packageName = "Rymbuds"
             packageVersion = appVersion
             description = "Control your wireless earbuds"
             vendor = "Rajendra Pandey"
             // java.prefs keeps the settings; without it the installed app fails where the one run from Gradle works.
             modules("java.instrument", "java.prefs", "jdk.unsupported")
             linux {
-                packageName = "blazbuds"
+                packageName = "rymbuds"
                 menuGroup = "AudioVideo"
-                iconFile.set(project.file("packaging/blazbuds.png"))
+                iconFile.set(project.file("packaging/rymbuds.png"))
             }
             windows {
-                menuGroup = "Blazbuds"
-                iconFile.set(project.file("packaging/blazbuds.ico"))
+                menuGroup = "Rymbuds"
+                iconFile.set(project.file("packaging/rymbuds.ico"))
                 shortcut = true
                 perUserInstall = true
                 upgradeUuid = "3f0a6b0e-6f0c-4d33-9a43-6a1c2e9b7d41"

@@ -82,7 +82,7 @@ fun SettingsScreen(back: (() -> Unit)?, openChangelog: () -> Unit = {}) = PlaceF
     DeveloperPanel()
     OtherAppsPanel()
     Panel {
-        SectionTitle("About Blazbuds")
+        SectionTitle("About Rymbuds")
         Text("Version $VERSION", style = MaterialTheme.typography.bodyMedium, color = LocalPalette.current.text)
         Spacer(Modifier.height(6.dp))
         Hint("No ads and no account. The app talks to your earbuds, and goes online only to ask GitHub whether a newer version is out, which you can switch off above.")
@@ -147,7 +147,7 @@ private fun UpdatesPanel(openChangelog: () -> Unit) {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.accent.copy(alpha = 0.12f)).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Blazbuds ${update.version} is out", style = MaterialTheme.typography.titleSmall, color = palette.text)
+                    Text("Rymbuds ${update.version} is out", style = MaterialTheme.typography.titleSmall, color = palette.text)
                     com.blazify.buds.ui.ReleaseNotesView(update.notes, limit = 6)
                     val file = update.fileFor(look)
                     val selfInstall = installer?.canInstall(update) == true
@@ -178,7 +178,7 @@ private fun UpdatesPanel(openChangelog: () -> Unit) {
                             }
                             Choice("Release page", false, icon = BudsIcons.OpenLink) { uri.openUri(update.page) }
                         }
-                        if (selfInstall) Hint("Blazbuds closes, your computer asks for your password, and the new version opens.")
+                        if (selfInstall) Hint("Rymbuds closes, your computer asks for your password, and the new version opens.")
                     }
                     installProblem?.let { Hint(it) }
                     if (file == null && !selfInstall) Hint("Get it the same way you got this version.")
@@ -208,7 +208,7 @@ private fun UpdatesPanel(openChangelog: () -> Unit) {
     }
 }
 
-/** Who makes Blazbuds, in a few words: no links, no location. */
+/** Who makes Rymbuds, in a few words: no links, no location. */
 @Composable
 private fun DeveloperPanel() {
     val palette = LocalPalette.current
@@ -223,12 +223,12 @@ private fun DeveloperPanel() {
             )
             Column(Modifier.weight(1f)) {
                 Text("Rajendra Pandey", style = MaterialTheme.typography.titleMedium, color = palette.text, fontWeight = FontWeight.SemiBold)
-                Text("Builds Blazbuds", style = MaterialTheme.typography.bodySmall, color = palette.muted)
+                Text("Builds Rymbuds", style = MaterialTheme.typography.bodySmall, color = palette.muted)
             }
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "I build Blazbuds on my own, in the open. It began because I wanted one app for all my earbuds, whatever brand they are, " +
+            "I build Rymbuds on my own, in the open. It began because I wanted one app for all my earbuds, whatever brand they are, " +
                 "that looks the way I think one should. What goes into each version is mostly what people tell me is broken or missing.",
             style = MaterialTheme.typography.bodyMedium,
             color = palette.muted,
@@ -279,7 +279,7 @@ private fun OtherAppsPanel() {
                 Icon(BudsIcons.OpenLink, null, tint = palette.muted, modifier = Modifier.size(18.dp))
             }
         }
-        // A star helps others find Blazbuds; the popup asks once a release, and here it always is.
+        // A star helps others find Rymbuds; the popup asks once a release, and here it always is.
         Row(
             Modifier.fillMaxWidth().press { uri.openUri(REPO_URL) }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -289,7 +289,7 @@ private fun OtherAppsPanel() {
                 Icon(BudsIcons.GitHub, null, tint = palette.accent, modifier = Modifier.size(22.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text("Star Blazbuds on GitHub", style = MaterialTheme.typography.bodyLarge, color = palette.text)
+                Text("Star Rymbuds on GitHub", style = MaterialTheme.typography.bodyLarge, color = palette.text)
                 Text("It helps others find it, and it's free", style = MaterialTheme.typography.bodySmall, color = palette.muted)
             }
             Icon(BudsIcons.OpenLink, null, tint = palette.muted, modifier = Modifier.size(18.dp))
@@ -339,7 +339,7 @@ private fun ConnectPanel() {
         if (prefs.connectPopup && over != null && !allowed) {
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Hint("Your phone asks first: allow Blazbuds to show over other apps.", Modifier.weight(1f))
+                Hint("Your phone asks first: allow Rymbuds to show over other apps.", Modifier.weight(1f))
                 Choice("Allow", true) { over.ask() }
             }
         }

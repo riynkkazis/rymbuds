@@ -3,9 +3,9 @@ package com.blazify.buds.ui
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * Puts a new version in by itself, where the platform allows it: on a computer installed from the .deb, Blazbuds
+ * Puts a new version in by itself, where the platform allows it: on a computer installed from the .deb, Rymbuds
  * fetches the new package, closes, and the system's package manager installs it — asking for the password in its own
- * window — before Blazbuds opens again. Elsewhere there is none and the notice offers the download instead.
+ * window — before Rymbuds opens again. Elsewhere there is none and the notice offers the download instead.
  */
 interface UpdateInstaller {
     /** Whether this copy can take [release] in by itself. */

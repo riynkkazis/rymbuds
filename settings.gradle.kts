@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "blazbuds"
+rootProject.name = "rymbuds"
 
 include(":core")
 include(":ui")

@@ -27,7 +27,7 @@ import java.io.IOException
 import java.util.UUID
 
 /** Bluetooth on Android: the paired audio devices, and a socket to the earbuds' control service. */
-private const val TAG = "Blazbuds"
+private const val TAG = "Rymbuds"
 private const val SOUNDCORE_PREFIX = "0cf12d31-fac3-4553-bd80-d6832e7"
 
 @SuppressLint("MissingPermission")
@@ -200,7 +200,7 @@ class AndroidPlatform(
             }
             runCatching { record.stop() }
             record.release()
-        }, "blazbuds-room")
+        }, "rymbuds-room")
         worker.start()
         return { going.set(false) }
     }

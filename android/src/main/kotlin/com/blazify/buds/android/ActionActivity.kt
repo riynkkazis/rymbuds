@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The door for everything outside the app that wants to change the earbuds: the app icon's shortcuts, "Hey Google",
- * and automation apps such as Tasker or MacroDroid, through links like `blazbuds://mode/noise-cancelling`,
- * `blazbuds://scene/focus`, `blazbuds://battery` or `blazbuds://find`. Nothing is drawn; it makes the change, says
+ * and automation apps such as Tasker or MacroDroid, through links like `rymbuds://mode/noise-cancelling`,
+ * `rymbuds://scene/focus`, `rymbuds://battery` or `rymbuds://find`. Nothing is drawn; it makes the change, says
  * so in a short message, and is gone.
  */
 class ActionActivity : Activity() {
@@ -33,9 +33,9 @@ class ActionActivity : Activity() {
     }
 
     companion object {
-        private const val TAG = "BlazbudsAction"
+        private const val TAG = "RymbudsAction"
 
-        /** "Hey Google, open noise cancelling on Blazbuds" arrives as a feature name rather than a link. */
+        /** "Hey Google, open noise cancelling on Rymbuds" arrives as a feature name rather than a link. */
         private fun featureLink(intent: Intent?): Uri? {
             val feature = intent?.getStringExtra("feature")?.lowercase()?.trim() ?: return null
             val path = when {
@@ -46,7 +46,7 @@ class ActionActivity : Activity() {
                 "cancel" in feature || "anc" in feature || "quiet" in feature -> "mode/noise-cancelling"
                 else -> Scene.DEFAULTS.firstOrNull { it.name.lowercase() in feature }?.let { "scene/${it.id}" } ?: return null
             }
-            return Uri.parse("blazbuds://$path")
+            return Uri.parse("rymbuds://$path")
         }
 
         fun handle(context: Context, link: Uri, open: (Intent) -> Unit) {

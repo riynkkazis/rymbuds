@@ -475,7 +475,7 @@ private fun TileAction(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 }
 
 /**
- * Pasting equalizer text: Equalizer APO's or AutoEq's "GraphicEQ:" line, its "Filter: ON PK …" lines, or a Blazbuds
+ * Pasting equalizer text: Equalizer APO's or AutoEq's "GraphicEQ:" line, its "Filter: ON PK …" lines, or a Rymbuds
  * code. [onImport] says whether the text could be read; when it can't, the dialog stays and says so.
  */
 @Composable

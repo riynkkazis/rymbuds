@@ -7,7 +7,7 @@
     <string name="shortcut_normal">Normal</string>
     <string name="shortcut_find">Find earbuds</string>
     <string name="shortcut_find_long">Find my earbuds</string>
-    <!-- What "Hey Google, open … on Blazbuds" may call each shortcut. -->
+    <!-- What "Hey Google, open … on Rymbuds" may call each shortcut. -->
     <string-array name="feature_cancelling">
         <item>noise cancelling</item>
         <item>noise cancellation</item>

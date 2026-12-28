@@ -112,7 +112,7 @@ fun AutomationsScreen(book: RuleBook, now: () -> Long, changed: () -> Unit = {},
             editing = Rule(RuleBook.newId(now()), Trigger.Connect, Action.PutScene("focus"))
         }
         Hint(
-            "On a phone, automations also run while Blazbuds is closed. On a computer they run while Blazbuds is open or in the tray.",
+            "On a phone, automations also run while Rymbuds is closed. On a computer they run while Rymbuds is open or in the tray.",
             Modifier.padding(horizontal = 8.dp),
         )
     }

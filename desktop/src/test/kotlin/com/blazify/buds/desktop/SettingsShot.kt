@@ -19,15 +19,15 @@ import kotlin.test.Test
 
 /**
  * Pictures of Settings with the Home Assistant panel, drawn off screen with no earbuds:
- * BLAZBUDS_SHOTS=folder ./gradlew :desktop:test --tests '*SettingsShot*' --rerun. Skipped without it.
+ * RYMBUDS_SHOTS=folder ./gradlew :desktop:test --tests '*SettingsShot*' --rerun. Skipped without it.
  */
 class SettingsShot {
     @Test
     fun draw() {
-        val dir = System.getenv("BLAZBUDS_SHOTS")?.let { File(it).apply { mkdirs() } } ?: return
-        val node = Preferences.userRoot().node("blazbuds-test/shot-" + System.nanoTime())
+        val dir = System.getenv("RYMBUDS_SHOTS")?.let { File(it).apply { mkdirs() } } ?: return
+        val node = Preferences.userRoot().node("rymbuds-test/shot-" + System.nanoTime())
         try {
-            val settings = HaSettings(node).apply { host("homeassistant.local"); username("blazbuds"); password("secret") }
+            val settings = HaSettings(node).apply { host("homeassistant.local"); username("rymbuds"); password("secret") }
             val bridge = HomeAssistant(settings, MutableStateFlow(null), { null }, { _, _ -> })
             for (theme in listOf(ThemeChoice.Dark, ThemeChoice.Light)) {
                 val prefs = Prefs(PreferencesSettings(node.node("prefs-" + theme.name)))

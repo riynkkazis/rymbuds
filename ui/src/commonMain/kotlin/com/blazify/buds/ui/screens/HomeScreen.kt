@@ -180,8 +180,8 @@ private fun TopBar(state: BudsState, open: (Place) -> Unit, retry: () -> Unit) {
             text = {
                 Text(
                     "Earbuds let only one app control them at a time. Most often that is the brand's own app (like Soundcore), or " +
-                        "Blazbuds on your other phone or computer when the earbuds are connected to both. Close it there, and " +
-                        "Blazbuds takes over by itself in a few seconds.",
+                        "Rymbuds on your other phone or computer when the earbuds are connected to both. Close it there, and " +
+                        "Rymbuds takes over by itself in a few seconds.",
                     color = palette.muted,
                 )
             },
@@ -225,7 +225,7 @@ private fun LinkBanner(state: BudsState, retry: () -> Unit, bluetoothOn: Boolean
                             !bluetoothOn -> "Turn it on and your earbuds connect by themselves."
                             else -> when (state.link) {
                             Link.Connecting -> "This takes a second or two."
-                            Link.Busy -> "Only one app can control earbuds at a time, and another app has them: often the brand's own (like Soundcore), or Blazbuds on your other phone or computer when they are connected to both. Close it there; Blazbuds takes over by itself."
+                            Link.Busy -> "Only one app can control earbuds at a time, and another app has them: often the brand's own (like Soundcore), or Rymbuds on your other phone or computer when they are connected to both. Close it there; Rymbuds takes over by itself."
                             else -> "Take them out of the case and check Bluetooth is on."
                             }
                         },

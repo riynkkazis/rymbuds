@@ -76,7 +76,7 @@ class Prefs(private val store: Settings = Settings()) {
         store.putInt(OVER_APPS_ASKS, overAppsAsks + 1)
     }
 
-    /** Whether the app may ask GitHub, now and then, if a newer Blazbuds is out. */
+    /** Whether the app may ask GitHub, now and then, if a newer Rymbuds is out. */
     var checkUpdates by mutableStateOf(store.getBoolean(CHECK_UPDATES, true))
         private set
 
@@ -184,13 +184,13 @@ val LocalOverApps = staticCompositionLocalOf<OverApps?> { null }
 val LocalLook = staticCompositionLocalOf { SystemLook.Android }
 
 /**
- * A sound the person made: its name and the gain of each band. It travels as a short code that anyone with Blazbuds
- * can paste in: BLAZBUDS-EQ:Name:27,18,0,7,21,32,6,17 (tenths of a decibel).
+ * A sound the person made: its name and the gain of each band. It travels as a short code that anyone with Rymbuds
+ * can paste in: RYMBUDS-EQ:Name:27,18,0,7,21,32,6,17 (tenths of a decibel).
  */
 data class SavedSound(val name: String, val gains: List<Double>) {
     fun line() = "${name.replace("\t", " ").replace("\n", " ")}\t${gains.joinToString(",") { (it * 10).toInt().toString() }}"
 
-    fun code() = "BLAZBUDS-EQ:${name.replace(":", " ")}:${gains.joinToString(",") { kotlin.math.round(it * 10).toInt().toString() }}"
+    fun code() = "RYMBUDS-EQ:${name.replace(":", " ")}:${gains.joinToString(",") { kotlin.math.round(it * 10).toInt().toString() }}"
 
     companion object {
         fun parse(line: String): SavedSound? {
@@ -202,7 +202,7 @@ data class SavedSound(val name: String, val gains: List<Double>) {
 
         /** Finds a shared code anywhere in a message. */
         fun fromCode(text: String): SavedSound? {
-            val match = Regex("BLAZBUDS-EQ:([^:\n]{1,40}):(-?\\d+(?:,-?\\d+){1,15})").find(text) ?: return null
+            val match = Regex("RYMBUDS-EQ:([^:\n]{1,40}):(-?\\d+(?:,-?\\d+){1,15})").find(text) ?: return null
             val gains = match.groupValues[2].split(",").map { (it.toInt().coerceIn(-120, 120)) / 10.0 }
             return SavedSound(match.groupValues[1].trim(), gains)
         }

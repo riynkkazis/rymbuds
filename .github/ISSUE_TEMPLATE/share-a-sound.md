@@ -5,7 +5,7 @@ title: "Sound: "
 labels: shared sound
 ---
 
-**Code:** in Blazbuds, open Sound › Custom, tap the share button on your sound and paste the code here (it starts with BLAZBUDS-EQ:)
+**Code:** in Rymbuds, open Sound › Custom, tap the share button on your sound and paste the code here (it starts with RYMBUDS-EQ:)
 
 **Earbuds:** the model you made it on (like Liberty 4 NC or Galaxy Buds3 Pro)
 

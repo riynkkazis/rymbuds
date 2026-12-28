@@ -24,7 +24,7 @@ private val CHANGES = listOf(
             "Highlights" to listOf(
                 "Tuned for your earbuds: a correction made from lab measurements of your exact model, for 44 models",
                 "Automations: change the earbuds by themselves when they connect, at a time of day, or when the battery runs low",
-                "Shortcuts and Google Assistant: say \"Hey Google, open Noise cancelling on Blazbuds\"",
+                "Shortcuts and Google Assistant: say \"Hey Google, open Noise cancelling on Rymbuds\"",
             ),
             "Sound" to listOf(
                 "Left and right balance on earbuds that take each ear's sound",
@@ -33,7 +33,7 @@ private val CHANGES = listOf(
                 "Share a sound as a QR code, and try sounds others made",
             ),
             "On a computer" to listOf(
-                "The blazbuds command: battery, mode, scene and preset from a terminal",
+                "The rymbuds command: battery, mode, scene and preset from a terminal",
                 "Home Assistant: your earbuds' battery and modes there, off until you switch it on",
             ),
             "Smoother" to listOf(

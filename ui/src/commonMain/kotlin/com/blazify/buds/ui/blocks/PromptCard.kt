@@ -55,7 +55,7 @@ import com.blazify.buds.ui.theme.LocalPalette
 import kotlin.math.PI
 import kotlin.math.sin
 
-// Blazbuds' teal, as the app's accent: light to deep, and the dark ink that sits on it.
+// Rymbuds' teal, as the app's accent: light to deep, and the dark ink that sits on it.
 private val Teal = Color(0xFF3DD5C3)
 private val TealDeep = Color(0xFF0F9488)
 private val TealDark = Color(0xFF075E56)
@@ -167,7 +167,7 @@ private fun DrawScope.drawSkyNotes(time: Float, ink: Color) {
 
 private val SKY = listOf(Trinket.Headphones, Trinket.Earbud, Trinket.Case, Trinket.Note)
 
-/** The little things that float round the pictures: what Blazbuds is about, and a bit of music. */
+/** The little things that float round the pictures: what Rymbuds is about, and a bit of music. */
 enum class Trinket { Earbud, Headphones, Case, Note }
 
 /** One [Trinket] centred on [at], [h] tall. */
@@ -194,7 +194,7 @@ fun DrawScope.drawTrinket(kind: Trinket, at: Offset, h: Float, color: Color) {
     }
 }
 
-/** The Blazbuds mark, [side] across, from the top left: the earbud with its opening cut out, and its sound wave. */
+/** The Rymbuds mark, [side] across, from the top left: the earbud with its opening cut out, and its sound wave. */
 private fun DrawScope.drawLogo(side: Float, color: Color, wave: Boolean = true) {
     val box = Size(side, side)
     val whole = Path().apply {
@@ -207,7 +207,7 @@ private fun DrawScope.drawLogo(side: Float, color: Color, wave: Boolean = true) 
 }
 
 /**
- * The update picture: a glossy rocket climbing to the right, the Blazbuds logo in its porthole, and smoke and notes
+ * The update picture: a glossy rocket climbing to the right, the Rymbuds logo in its porthole, and smoke and notes
  * tumbling out of its exhaust.
  */
 fun DrawScope.drawRocket(time: Float) = inUnits { u ->
@@ -296,7 +296,7 @@ fun DrawScope.drawRocket(time: Float) = inUnits { u ->
                     size = Size(6f * u, 54f * u),
                 )
             }
-            // Porthole: a teal rim around dark glass, with the Blazbuds logo inside.
+            // Porthole: a teal rim around dark glass, with the Rymbuds logo inside.
             val port = Offset(50f * u, 41f * u)
             drawCircle(Brush.linearGradient(listOf(Color(0xFFB8F7EF), TealDeep, Color(0xFF053F3A)), port - Offset(10.5f * u, 10.5f * u), port + Offset(10.5f * u, 10.5f * u)), radius = 11f * u, center = port)
             drawCircle(Brush.radialGradient(listOf(Color(0xFF123B37), Color(0xFF021412)), center = port - Offset(2f * u, 2f * u), radius = 10.5f * u), radius = 8.6f * u, center = port)
@@ -332,7 +332,7 @@ private fun DrawScope.drawNote(at: Offset, h: Float, color: Color) {
 }
 
 /**
- * The star picture: a faceted teal star, each face lit by how it turns to a light at the top left, the Blazbuds earbud
+ * The star picture: a faceted teal star, each face lit by how it turns to a light at the top left, the Rymbuds earbud
  * engraved in the middle, a glint at a tip, GitHub marks low on each side and earbuds and notes floating round it.
  */
 fun DrawScope.drawStar(time: Float) = inUnits { u ->

@@ -89,7 +89,7 @@ fun SupportScreen(state: BudsState?, version: String, back: () -> Unit, check: (
 
 /** The details any report needs: the app, the system, the earbuds and what they said lately. Nothing personal. */
 private fun details(state: BudsState?, version: String, look: String, withLog: Boolean, check: String? = null): String = buildString {
-    appendLine("Blazbuds $version on $look")
+    appendLine("Rymbuds $version on $look")
     appendLine("Earbuds: ${state?.name ?: "none"} (${state?.model?.ifEmpty { "model unknown" } ?: "none"}) · firmware ${state?.firmware ?: "?"}")
     appendLine("Link: ${state?.link ?: "none"} · ready: ${state?.isReady}")
     appendLine("Battery: L ${state?.left?.percent ?: "-"} · R ${state?.right?.percent ?: "-"} · case ${state?.case?.percent ?: "-"}")
@@ -154,7 +154,7 @@ private fun ReportPanel(state: BudsState?, version: String, check: String?) {
         Step("2", "Open a report, say what happened, and paste what you copied under it.")
         Spacer(Modifier.height(8.dp))
         Choice("Report", false, icon = BudsIcons.Send) {
-            val body = "**What happened**\n\n\n**What you expected**\n\n\n**Details** (paste what Blazbuds copied here)\n\n" +
+            val body = "**What happened**\n\n\n**What you expected**\n\n\n**Details** (paste what Rymbuds copied here)\n\n" +
                 details(state, version, look, withLog = false)
             uri.openUri(issueUrl("Problem: ", body, "bug", "problem.md"))
         }
@@ -263,7 +263,7 @@ private fun RequestPanel(state: BudsState?, version: String) {
             appendLine("**Wanted:** ${wishes.joinToString().ifEmpty { "-" }}")
             if (notes.isNotBlank()) appendLine("**Notes:** $notes")
             appendLine()
-            appendLine("Blazbuds $version on $look; what it shows now: ${if (state?.name == name && name.isNotBlank()) "connected, link ${state.link}, model ${state.model.ifEmpty { "unknown" }}" else "not connected"}")
+            appendLine("Rymbuds $version on $look; what it shows now: ${if (state?.name == name && name.isNotBlank()) "connected, link ${state.link}, model ${state.model.ifEmpty { "unknown" }}" else "not connected"}")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Choice("Send request", ready, icon = BudsIcons.Send) {

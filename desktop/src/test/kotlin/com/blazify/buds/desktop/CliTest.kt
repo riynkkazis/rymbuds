@@ -108,7 +108,7 @@ class CliTest {
     fun secondStartStillJustShows() {
         java.net.Socket(InetAddress.getLoopbackAddress(), server.localPort).use { s ->
             s.getOutputStream().write("show\n".toByteArray())
-            assertEquals("blazbuds", s.getInputStream().bufferedReader().readLine())
+            assertEquals("rymbuds", s.getInputStream().bufferedReader().readLine())
         }
         Thread.sleep(100)
         assertEquals(1, shown)
@@ -132,13 +132,13 @@ class CliTest {
     }
 }
 
-/** The installed app's link that makes `blazbuds` a terminal command on Linux. */
+/** The installed app's link that makes `rymbuds` a terminal command on Linux. */
 class TerminalLinkTest {
-    private val root = kotlin.io.path.createTempDirectory("blazbuds-link").toFile()
-    private val app = java.io.File(root, "opt/blazbuds/bin/Blazbuds").apply { parentFile.mkdirs(); writeText("#!/bin/sh\n"); setExecutable(true) }
+    private val root = kotlin.io.path.createTempDirectory("rymbuds-link").toFile()
+    private val app = java.io.File(root, "opt/rymbuds/bin/Rymbuds").apply { parentFile.mkdirs(); writeText("#!/bin/sh\n"); setExecutable(true) }
     private val home = java.io.File(root, "home").apply { mkdirs() }
     private val bin = java.io.File(home, ".local/bin")
-    private val link = bin.toPath().resolve("blazbuds")
+    private val link = bin.toPath().resolve("rymbuds")
 
     @AfterTest
     fun clean() { root.deleteRecursively() }
@@ -159,15 +159,15 @@ class TerminalLinkTest {
         assertTrue(!java.nio.file.Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS), "off the PATH")
         Cli.linkIntoPath(null, home.path, bin.path)
         assertTrue(!java.nio.file.Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS), "run from Gradle")
-        java.io.File(bin, "blazbuds").writeText("mine")
+        java.io.File(bin, "rymbuds").writeText("mine")
         Cli.linkIntoPath(app.path, home.path, bin.path)
-        assertEquals("mine", java.io.File(bin, "blazbuds").readText())
+        assertEquals("mine", java.io.File(bin, "rymbuds").readText())
     }
 
     @Test
     fun followsTheAppWhenItMoves() {
         bin.mkdirs()
-        java.nio.file.Files.createSymbolicLink(link, java.io.File(root, "old/bin/Blazbuds").toPath())
+        java.nio.file.Files.createSymbolicLink(link, java.io.File(root, "old/bin/Rymbuds").toPath())
         Cli.linkIntoPath(app.path, home.path, bin.path)
         assertEquals(app.toPath(), java.nio.file.Files.readSymbolicLink(link))
     }

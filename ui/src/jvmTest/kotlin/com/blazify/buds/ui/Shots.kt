@@ -154,7 +154,7 @@ class Shots {
                 BudsTheme(theme) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(com.blazify.buds.ui.theme.LocalPalette.current.background).padding(20.dp)) {
                         com.blazify.buds.ui.blocks.PromptCardLayout(
-                            "Blazbuds 1.3.0 is here", "New features and fixes are ready. Your sounds and settings stay as they are.",
+                            "Rymbuds 1.3.0 is here", "New features and fixes are ready. Your sounds and settings stay as they are.",
                             com.blazify.buds.ui.blocks.PromptButtons("Update", {}, "Later", {}), 0.15f, { t -> with(com.blazify.buds.ui.blocks.RocketArt) { draw(t) } },
                         )
                     }
@@ -164,7 +164,7 @@ class Shots {
                 BudsTheme(theme) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(com.blazify.buds.ui.theme.LocalPalette.current.background).padding(20.dp)) {
                         com.blazify.buds.ui.blocks.PromptCardLayout(
-                            "Enjoying Blazbuds?", "A star on GitHub helps others find it. It's free, with no ads.",
+                            "Enjoying Rymbuds?", "A star on GitHub helps others find it. It's free, with no ads.",
                             com.blazify.buds.ui.blocks.PromptButtons("Star it", {}, "Already starred", {}), 0.15f, { t -> with(com.blazify.buds.ui.blocks.RocketArt) { star(t) } },
                         )
                     }
@@ -184,7 +184,7 @@ class Shots {
                 BudsTheme(theme) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(com.blazify.buds.ui.theme.LocalPalette.current.background).padding(20.dp)) {
                         com.blazify.buds.ui.blocks.PromptCardLayout(
-                            "See your battery as you open the case", "Allow Blazbuds to show over other apps, and the case and each battery slide up as your earbuds connect.",
+                            "See your battery as you open the case", "Allow Rymbuds to show over other apps, and the case and each battery slide up as your earbuds connect.",
                             com.blazify.buds.ui.blocks.PromptButtons("Allow", {}, "Not now", {}), 0.15f, { t -> with(com.blazify.buds.ui.blocks.RocketArt) { case(t) } },
                         )
                     }

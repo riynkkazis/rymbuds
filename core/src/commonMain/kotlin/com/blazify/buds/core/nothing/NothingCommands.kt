@@ -5,7 +5,7 @@ import com.blazify.buds.core.model.FitResult
 import kotlin.math.pow
 
 /**
- * The commands Blazbuds sends to Nothing and CMF earbuds, and how to read and write what they carry. The numbers and
+ * The commands Rymbuds sends to Nothing and CMF earbuds, and how to read and write what they carry. The numbers and
  * layouts follow nada and nadamas (MIT) and, for facts only, Gadgetbridge, ear (web) and PairFree's notes on Nothing's
  * own app; the eight-band sound, the ear tip fit test and personalised noise cancelling also follow BudsLink,
  * swift-nothing-ear and Nothing Linux (GPL-3.0).

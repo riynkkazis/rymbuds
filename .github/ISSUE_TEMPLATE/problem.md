@@ -1,6 +1,6 @@
 ---
 name: Problem
-about: Something in Blazbuds doesn't work as it should
+about: Something in Rymbuds doesn't work as it should
 title: "Problem: "
 labels: bug
 ---

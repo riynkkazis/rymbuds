@@ -24,7 +24,7 @@ fun main(args: Array<String>) {
     val height = args.getOrElse(2) { "915" }.toInt()
     val theme = if (args.getOrElse(3) { "dark" } == "light") ThemeChoice.Light else ThemeChoice.Dark
     val seconds = args.getOrElse(4) { "6" }.toInt()
-    val store = PreferencesSettings(Preferences.userRoot().node("blazbuds-shot"))
+    val store = PreferencesSettings(Preferences.userRoot().node("rymbuds-shot"))
     val prefs = Prefs(store).apply { theme(theme) }
     val scale = 2f
     ImageComposeScene((width * scale).toInt(), (height * scale).toInt(), Density(scale)) {

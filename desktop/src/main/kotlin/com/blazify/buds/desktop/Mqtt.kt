@@ -10,7 +10,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 
 /**
- * The few MQTT 3.1.1 packets Blazbuds needs to talk to a Home Assistant broker, as bytes: connect with a last will and
+ * The few MQTT 3.1.1 packets Rymbuds needs to talk to a Home Assistant broker, as bytes: connect with a last will and
  * a login, publish at QoS 0, subscribe, ping and disconnect. Kept apart from the socket so it can be tested byte by byte.
  */
 object Mqtt {

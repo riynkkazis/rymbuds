@@ -40,34 +40,34 @@ class HaDiscoveryTest {
         val configs = HaDiscovery.configs(id, DemoBuds.sample())
         assertEquals(
             listOf(
-                "homeassistant/sensor/blazbuds_aabbccddeeff/left/config",
-                "homeassistant/sensor/blazbuds_aabbccddeeff/right/config",
-                "homeassistant/sensor/blazbuds_aabbccddeeff/case/config",
-                "homeassistant/binary_sensor/blazbuds_aabbccddeeff/connected/config",
-                "homeassistant/select/blazbuds_aabbccddeeff/listening_mode/config",
-                "homeassistant/select/blazbuds_aabbccddeeff/scene/config",
+                "homeassistant/sensor/rymbuds_aabbccddeeff/left/config",
+                "homeassistant/sensor/rymbuds_aabbccddeeff/right/config",
+                "homeassistant/sensor/rymbuds_aabbccddeeff/case/config",
+                "homeassistant/binary_sensor/rymbuds_aabbccddeeff/connected/config",
+                "homeassistant/select/rymbuds_aabbccddeeff/listening_mode/config",
+                "homeassistant/select/rymbuds_aabbccddeeff/scene/config",
             ),
             configs.keys.toList(),
         )
-        val left = json(configs.getValue("homeassistant/sensor/blazbuds_aabbccddeeff/left/config"))
+        val left = json(configs.getValue("homeassistant/sensor/rymbuds_aabbccddeeff/left/config"))
         assertEquals("Left battery", left["name"])
-        assertEquals("blazbuds_aabbccddeeff_left", left["unique_id"])
+        assertEquals("rymbuds_aabbccddeeff_left", left["unique_id"])
         assertEquals("battery", left["device_class"])
         assertEquals("%", left["unit_of_measurement"])
-        assertEquals("blazbuds/aabbccddeeff/state", left["state_topic"])
-        assertEquals("blazbuds/aabbccddeeff/availability", left["availability_topic"])
+        assertEquals("rymbuds/aabbccddeeff/state", left["state_topic"])
+        assertEquals("rymbuds/aabbccddeeff/availability", left["availability_topic"])
         assertEquals("{{ value_json.left }}", left["value_template"])
         val device = left["device"] as Map<*, *>
-        assertEquals("Blazbuds – Liberty 4 NC", device["name"])
-        assertEquals(listOf("blazbuds_aabbccddeeff"), device["identifiers"])
+        assertEquals("Rymbuds – Liberty 4 NC", device["name"])
+        assertEquals(listOf("rymbuds_aabbccddeeff"), device["identifiers"])
         assertEquals("A3947", device["model"])
 
-        val mode = json(configs.getValue("homeassistant/select/blazbuds_aabbccddeeff/listening_mode/config"))
+        val mode = json(configs.getValue("homeassistant/select/rymbuds_aabbccddeeff/listening_mode/config"))
         assertEquals(listOf("Noise cancelling", "Transparency", "Normal"), mode["options"])
-        assertEquals("blazbuds/aabbccddeeff/mode/set", mode["command_topic"])
-        val scene = json(configs.getValue("homeassistant/select/blazbuds_aabbccddeeff/scene/config"))
+        assertEquals("rymbuds/aabbccddeeff/mode/set", mode["command_topic"])
+        val scene = json(configs.getValue("homeassistant/select/rymbuds_aabbccddeeff/scene/config"))
         assertEquals(listOf("Focus", "Commute", "Flight", "Talk", "Relax"), scene["options"])
-        val connected = json(configs.getValue("homeassistant/binary_sensor/blazbuds_aabbccddeeff/connected/config"))
+        val connected = json(configs.getValue("homeassistant/binary_sensor/rymbuds_aabbccddeeff/connected/config"))
         assertEquals("connectivity", connected["device_class"])
     }
 
@@ -101,7 +101,7 @@ class HaDiscoveryTest {
         assertEquals(listOf(Change.Mode(ListeningMode.Normal)), HaDiscovery.command(id, HaDiscovery.modeCommand(id), "normal", s))
         assertNull(HaDiscovery.command(id, HaDiscovery.modeCommand(id), "Loud", s))
         assertNotNull(HaDiscovery.command(id, HaDiscovery.sceneCommand(id), "Flight", s))
-        assertNull(HaDiscovery.command(id, "blazbuds/other/mode/set", "Normal", s))
+        assertNull(HaDiscovery.command(id, "rymbuds/other/mode/set", "Normal", s))
     }
 }
 
@@ -110,7 +110,7 @@ class HaDiscoveryTest {
  * from Home Assistant reaching the earbuds, and a reconnect after the broker drops it.
  */
 class HomeAssistantBridgeTest {
-    private val node: Preferences = Preferences.userRoot().node("blazbuds-test/ha-" + System.nanoTime())
+    private val node: Preferences = Preferences.userRoot().node("rymbuds-test/ha-" + System.nanoTime())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val broker = ServerSocket(0, 4, InetAddress.getLoopbackAddress())
 
@@ -202,34 +202,34 @@ class HomeAssistantBridgeTest {
         assertEquals(4, connect.data.readUnsignedByte())
         assertEquals(0b1110_0110, connect.data.readUnsignedByte())
         assertEquals(2, connect.data.readUnsignedShort())
-        assertTrue(connect.text().startsWith("blazbuds-"))
-        assertEquals("blazbuds/aabbccddeeff/availability", connect.text())
+        assertTrue(connect.text().startsWith("rymbuds-"))
+        assertEquals("rymbuds/aabbccddeeff/availability", connect.text())
         assertEquals("offline", connect.text())
         assertEquals("ha", connect.text())
         assertEquals("secret", connect.text())
 
         assertEquals(
-            listOf("blazbuds/aabbccddeeff/mode/set", "blazbuds/aabbccddeeff/scene/set", "homeassistant/status"),
+            listOf("rymbuds/aabbccddeeff/mode/set", "rymbuds/aabbccddeeff/scene/set", "homeassistant/status"),
             subscribed.poll(5, TimeUnit.SECONDS),
         )
-        val online = published.until("online") { it.topic == "blazbuds/aabbccddeeff/availability" }
+        val online = published.until("online") { it.topic == "rymbuds/aabbccddeeff/availability" }
         assertEquals("online", online.payload)
         assertTrue(online.retain)
-        val mode = published.until("mode select") { it.topic == "homeassistant/select/blazbuds_aabbccddeeff/listening_mode/config" }
+        val mode = published.until("mode select") { it.topic == "homeassistant/select/rymbuds_aabbccddeeff/listening_mode/config" }
         assertTrue(mode.retain)
-        val state = published.until("state") { it.topic == "blazbuds/aabbccddeeff/state" }
+        val state = published.until("state") { it.topic == "rymbuds/aabbccddeeff/state" }
         assertTrue("\"mode\":\"Noise cancelling\"" in state.payload, state.payload)
         assertTrue(bridge.status.value.good, bridge.status.value.text)
 
         // Home Assistant picks Transparency: the earbuds change, and the new state comes back.
-        first.getOutputStream().apply { write(Mqtt.publish("blazbuds/aabbccddeeff/mode/set", "Transparency".encodeToByteArray(), retain = false)); flush() }
-        val changed = published.until("Transparency state") { it.topic == "blazbuds/aabbccddeeff/state" && "Transparency" in it.payload }
+        first.getOutputStream().apply { write(Mqtt.publish("rymbuds/aabbccddeeff/mode/set", "Transparency".encodeToByteArray(), retain = false)); flush() }
+        val changed = published.until("Transparency state") { it.topic == "rymbuds/aabbccddeeff/state" && "Transparency" in it.payload }
         assertTrue("\"scene\":null" in changed.payload, changed.payload)
         assertEquals(ListeningMode.Transparency, buds.state.value.sound?.mode)
 
         // A change made in the app shows up too.
         runBlocking { buds.apply(Change.Mode(ListeningMode.Normal)) }
-        published.until("Normal state") { it.topic == "blazbuds/aabbccddeeff/state" && "\"mode\":\"Normal\"" in it.payload }
+        published.until("Normal state") { it.topic == "rymbuds/aabbccddeeff/state" && "\"mode\":\"Normal\"" in it.payload }
 
         // The broker drops the link: the app says so and comes back by itself.
         first.close()
@@ -240,12 +240,12 @@ class HomeAssistantBridgeTest {
         val second = broker.accept()
         serve(second, connects, subscribed, published)
         assertNotNull(connects.poll(5, TimeUnit.SECONDS))
-        published.until("state again") { it.topic == "blazbuds/aabbccddeeff/state" && "Normal" in it.payload }
+        published.until("state again") { it.topic == "rymbuds/aabbccddeeff/state" && "Normal" in it.payload }
 
         // Switched off: offline first, then a goodbye, so the broker doesn't need the last will.
         published.clear()
         settings.connect(false)
-        assertEquals("offline", published.until("offline") { it.topic == "blazbuds/aabbccddeeff/availability" }.payload)
+        assertEquals("offline", published.until("offline") { it.topic == "rymbuds/aabbccddeeff/availability" }.payload)
         while (bridge.status.value.text != "Off." && System.currentTimeMillis() < end + 5_000) Thread.sleep(20)
         assertEquals("Off.", bridge.status.value.text)
         second.close()

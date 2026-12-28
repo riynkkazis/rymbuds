@@ -19,19 +19,19 @@ class UpdatesTest {
     fun readsGitHubsAnswer() {
         // Shaped like GitHub's real answer: the release's page first, the author's page later, assets before the body.
         val json = """
-            {"url":"https://api.github.com/x","html_url":"https://github.com/rajendra7169/blazbuds/releases/tag/v1.3.0",
+            {"url":"https://api.github.com/x","html_url":"https://github.com/riynkkazis/rymbuds/releases/tag/v1.3.0",
              "id":1,"author":{"login":"rajendra7169","html_url":"https://github.com/rajendra7169"},
-             "tag_name":"v1.3.0","name":"Blazbuds 1.3.0","assets":[
-               {"name":"blazbuds-1.3.0.apk","uploader":{"login":"rajendra7169"},"browser_download_url":"https://github.com/d/blazbuds-1.3.0.apk"},
-               {"name":"blazbuds_1.3.0_amd64.deb","browser_download_url":"https://github.com/d/blazbuds_1.3.0_amd64.deb"}],
+             "tag_name":"v1.3.0","name":"Rymbuds 1.3.0","assets":[
+               {"name":"rymbuds-1.3.0.apk","uploader":{"login":"rajendra7169"},"browser_download_url":"https://github.com/d/rymbuds-1.3.0.apk"},
+               {"name":"rymbuds_1.3.0_amd64.deb","browser_download_url":"https://github.com/d/rymbuds_1.3.0_amd64.deb"}],
              "body":"## New\n- Find rings the earbuds \"themselves\"\n- café"}
         """.trimIndent()
         val release = Updates.parse(json)!!
         assertEquals("1.3.0", release.version)
-        assertEquals("https://github.com/rajendra7169/blazbuds/releases/tag/v1.3.0", release.page)
+        assertEquals("https://github.com/riynkkazis/rymbuds/releases/tag/v1.3.0", release.page)
         assertEquals("## New\n- Find rings the earbuds \"themselves\"\n- café", release.notes)
-        assertEquals("https://github.com/d/blazbuds-1.3.0.apk", release.fileFor(SystemLook.Android))
-        assertEquals("https://github.com/d/blazbuds_1.3.0_amd64.deb", release.fileFor(SystemLook.Linux))
+        assertEquals("https://github.com/d/rymbuds-1.3.0.apk", release.fileFor(SystemLook.Android))
+        assertEquals("https://github.com/d/rymbuds_1.3.0_amd64.deb", release.fileFor(SystemLook.Linux))
         assertEquals(null, release.fileFor(SystemLook.Windows))
     }
 
@@ -49,7 +49,7 @@ class UpdatesTest {
     @Test
     fun aFoundUpdateIsStillThereAfterARestart() {
         val store = com.russhwolf.settings.MapSettings()
-        val found = Release("99.0.0", "## New\n- Faster", "https://x/r", mapOf("blazbuds-99.0.0.apk" to "https://x/a.apk", "blazbuds_99.0.0_amd64.deb" to "https://x/b.deb"))
+        val found = Release("99.0.0", "## New\n- Faster", "https://x/r", mapOf("rymbuds-99.0.0.apk" to "https://x/a.apk", "rymbuds_99.0.0_amd64.deb" to "https://x/b.deb"))
         Prefs(store).foundUpdate(found)
         assertEquals(found, Prefs(store).knownUpdate)
         // An older or equal version is not kept as an update.

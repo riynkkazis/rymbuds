@@ -10,7 +10,7 @@ data class SharedSound(val name: String, val about: String, val by: String, val 
 }
 
 /**
- * Sounds by others: a list kept in Blazbuds' repository (community/sounds.json), read only when the person opens the
+ * Sounds by others: a list kept in Rymbuds' repository (community/sounds.json), read only when the person opens the
  * gallery. People send theirs through the "Share a sound" issue form.
  */
 object Gallery {

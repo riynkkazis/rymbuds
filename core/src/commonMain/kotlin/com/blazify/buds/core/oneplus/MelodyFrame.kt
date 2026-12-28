@@ -5,7 +5,7 @@
  * What these files know comes from other people's careful work, used under their licences:
  * - QuickBuds by spizganed (GPL-3.0, github.com/spizganed/QuickBuds): its PROTOCOL.md, its model list and its tests
  *   with packets recorded from real earbuds. The model table in MelodyModels.kt is written out from its list, and the
- *   frame reader follows its framer. Blazbuds is GPL-3.0 too.
+ *   frame reader follows its framer. Rymbuds is GPL-3.0 too.
  * - MacMelody by Omraj09 and BudsControl by amarsakore (both MIT): their notes and tests, used to check the facts.
  * - PairFree's notes on OnePlus earbuds and Gadgetbridge (AGPL-3.0): facts only, no code taken.
  */

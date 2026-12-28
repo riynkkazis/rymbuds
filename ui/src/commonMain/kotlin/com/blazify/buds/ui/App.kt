@@ -307,7 +307,7 @@ fun UpdateWatch(prefs: Prefs) {
 private const val HOUR = 60 * 60 * 1000L
 
 /**
- * "Blazbuds x.y is here": the popup when a newer version is known, at most as often as [UpdatePrompt] allows. Update
+ * "Rymbuds x.y is here": the popup when a newer version is known, at most as often as [UpdatePrompt] allows. Update
  * opens this system's download (the release page where there is none); Later, or tapping outside, puts it off.
  */
 @Composable
@@ -325,7 +325,7 @@ private fun UpdatePopup(prefs: Prefs, look: SystemLook) {
         open = false
     }
     com.blazify.buds.ui.blocks.PromptCard(
-        title = "Blazbuds ${update.version} is here",
+        title = "Rymbuds ${update.version} is here",
         body = "New features and fixes are ready. Your sounds and settings stay as they are.",
         buttons = com.blazify.buds.ui.blocks.PromptButtons(
             primary = "Update",
@@ -341,7 +341,7 @@ private fun UpdatePopup(prefs: Prefs, look: SystemLook) {
 }
 
 /**
- * "Enjoying Blazbuds?": the star ask, when [StarPrompt] says it is due. It waits a little after the app opens, so the
+ * "Enjoying Rymbuds?": the star ask, when [StarPrompt] says it is due. It waits a little after the app opens, so the
  * update check has spoken first, and stays away on a launch where a newer version is waiting.
  */
 @Composable
@@ -360,7 +360,7 @@ private fun StarPopup(prefs: Prefs) {
     }
     if (!open) return
     com.blazify.buds.ui.blocks.PromptCard(
-        title = "Enjoying Blazbuds?",
+        title = "Enjoying Rymbuds?",
         body = "A star on GitHub helps others find it. It's free, with no ads.",
         buttons = com.blazify.buds.ui.blocks.PromptButtons(
             primary = "Star it",
@@ -407,7 +407,7 @@ private fun OverAppsPopup(prefs: Prefs, over: OverApps?) {
     if (!open || over == null) return
     com.blazify.buds.ui.blocks.PromptCard(
         title = "See your battery as you open the case",
-        body = "Allow Blazbuds to show over other apps, and the case and each battery slide up as your earbuds connect.",
+        body = "Allow Rymbuds to show over other apps, and the case and each battery slide up as your earbuds connect.",
         buttons = com.blazify.buds.ui.blocks.PromptButtons(
             primary = "Allow",
             onPrimary = {

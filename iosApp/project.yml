@@ -1,16 +1,16 @@
 # XcodeGen spec for the iPhone app. There is no Mac here to make an .xcodeproj by hand, so the cloud build runs
 # `xcodegen generate` to turn this into a real project before compiling. Edit this file, never the generated project.
 #
-# The screens are the shared Kotlin/Compose ones (the `ui` module), built by Gradle into BlazbudsKit.framework while
+# The screens are the shared Kotlin/Compose ones (the `ui` module), built by Gradle into RymbudsKit.framework while
 # Xcode builds; the Swift sources here only do Bluetooth and host those screens.
-name: Blazbuds
+name: Rymbuds
 options:
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
 
 targets:
-  Blazbuds:
+  Rymbuds:
     type: application
     platform: iOS
     sources:
@@ -30,7 +30,7 @@ targets:
     info:
       path: Sources/Generated-Info.plist
       properties:
-        CFBundleDisplayName: Blazbuds
+        CFBundleDisplayName: Rymbuds
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
@@ -43,14 +43,14 @@ targets:
         # Scrolling and animations at 120 frames a second on iPhones whose screens go that fast; Compose also
         # expects this key to be there.
         CADisableMinimumFrameDurationOnPhone: true
-        NSBluetoothAlwaysUsageDescription: "Blazbuds talks to your earbuds over Bluetooth to show their battery and change their settings."
+        NSBluetoothAlwaysUsageDescription: "Rymbuds talks to your earbuds over Bluetooth to show their battery and change their settings."
         UIBackgroundModes:
           # Keeps the link to the earbuds while the app is in the background, so their changes and battery arrive.
           - bluetooth-central
           # Sony and Bose earbuds are reached as accessories.
           - external-accessory
         # The accessory protocols Sony and Bose earbuds speak. iOS opens only the ones listed here; inside another app
-        # (LiveContainer) that app's own list counts instead, so these need Blazbuds installed as its own app.
+        # (LiveContainer) that app's own list counts instead, so these need Rymbuds installed as its own app.
         UISupportedExternalAccessoryProtocols:
           - jp.co.sony.songpal.mdr.link
           - jp.co.sony.songpal.mdr.link2
@@ -60,7 +60,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blazify.buds
-        PRODUCT_NAME: Blazbuds
+        PRODUCT_NAME: Rymbuds
         MARKETING_VERSION: "1.3.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
@@ -78,7 +78,7 @@ targets:
         OTHER_LDFLAGS:
           - "$(inherited)"
           - "-framework"
-          - "BlazbudsKit"
+          - "RymbudsKit"
           - "-lc++"
         # Gradle reads and writes outside the sandbox Xcode gives build scripts.
         ENABLE_USER_SCRIPT_SANDBOXING: NO

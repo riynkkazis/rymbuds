@@ -97,14 +97,14 @@ object EqText {
         }
         val loudest = points.maxOf { it.second }.coerceAtLeast(0.0)
         return buildString {
-            append("# Blazbuds sound \"").append(name.replace("\"", "'")).append("\"\n")
+            append("# Rymbuds sound \"").append(name.replace("\"", "'")).append("\"\n")
             append("Preamp: ").append(number(-loudest)).append(" dB\n")
             append("GraphicEQ: ").append(points.joinToString("; ") { (hz, db) -> "$hz ${number(db)}" }).append('\n')
         }
     }
 
-    /** The name a Blazbuds export gave its sound, if the text has one. */
-    fun name(text: String): String? = Regex("#\\s*Blazbuds sound \"([^\"\\n]{1,40})\"").find(text)?.groupValues?.get(1)?.trim()?.ifEmpty { null }
+    /** The name a Rymbuds export gave its sound, if the text has one. */
+    fun name(text: String): String? = Regex("#\\s*Rymbuds sound \"([^\"\\n]{1,40})\"").find(text)?.groupValues?.get(1)?.trim()?.ifEmpty { null }
 
     private fun number(x: Double): String {
         val v = EqFit.round(x, 0.1)

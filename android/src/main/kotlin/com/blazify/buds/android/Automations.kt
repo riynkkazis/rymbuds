@@ -24,7 +24,7 @@ import java.time.ZoneId
  * the book writes each run down, so a moment never fires a rule twice.
  */
 object Automations {
-    private const val TAG = "BlazbudsRules"
+    private const val TAG = "RymbudsRules"
 
     /** Puts these rules' changes on the earbuds: through the app's link when it is open, else a short one. */
     suspend fun run(context: Context, rules: List<Rule>) {

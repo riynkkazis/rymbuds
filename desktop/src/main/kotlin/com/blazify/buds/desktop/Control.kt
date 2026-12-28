@@ -15,11 +15,11 @@ import kotlinx.coroutines.withTimeout
 
 /** The small local port the running app listens on: one copy at a time, and the command line's way in. */
 object ControlPort {
-    /** BLAZBUDS_PORT moves it, for trying a second app beside the real one without the two meeting. */
-    val number: Int = System.getenv("BLAZBUDS_PORT")?.toIntOrNull() ?: 47613
+    /** RYMBUDS_PORT moves it, for trying a second app beside the real one without the two meeting. */
+    val number: Int = System.getenv("RYMBUDS_PORT")?.toIntOrNull() ?: 47613
 
-    /** The first line the app sends back, so a caller knows it reached Blazbuds and not another program. */
-    const val HELLO = "blazbuds"
+    /** The first line the app sends back, so a caller knows it reached Rymbuds and not another program. */
+    const val HELLO = "rymbuds"
 
     /**
      * One caller on the port. A second start of the app sends "show" (or "hello" when starting hidden) and reads
@@ -29,14 +29,14 @@ object ControlPort {
         peer.soTimeout = 2_000
         val asked = peer.getInputStream().bufferedReader().readLine()
         val out = peer.getOutputStream()
-        // Says who it is, so a second start knows it found Blazbuds and not some other program.
+        // Says who it is, so a second start knows it found Rymbuds and not some other program.
         out.write("$HELLO\n".toByteArray())
         when (asked) {
             null, "hello" -> {}
             "show" -> show()
             else -> {
                 val answer = control?.answer(asked)
-                    ?: Json.write(mapOf("ok" to false, "error" to "Blazbuds is still starting. Try again in a moment.", "code" to "starting"))
+                    ?: Json.write(mapOf("ok" to false, "error" to "Rymbuds is still starting. Try again in a moment.", "code" to "starting"))
                 out.write("$answer\n".toByteArray())
             }
         }
@@ -79,7 +79,7 @@ class Control(
     private fun reply(line: String): Map<String, Any?> {
         val words = line.split(Regex("\\s+"), limit = 3)
         val verb = words.getOrElse(0) { "" }.lowercase()
-        val buds = earbuds() ?: return failure("No earbuds chosen yet. Open Blazbuds and pick yours.", "no_earbuds")
+        val buds = earbuds() ?: return failure("No earbuds chosen yet. Open Rymbuds and pick yours.", "no_earbuds")
         return when {
             verb == "get" || verb == "status" -> state(buds.state.value)
             verb == "set" && words.getOrNull(1)?.lowercase() == "mode" -> {

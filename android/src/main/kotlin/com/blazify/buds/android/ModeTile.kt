@@ -41,7 +41,7 @@ class ModeTile : TileService() {
             null -> "Earbuds"
         }
         // Android 10 and later show a second line under the name.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = if (failed) "Not connected" else "Blazbuds"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = if (failed) "Not connected" else "Rymbuds"
         tile.state = if (mode == ListeningMode.NoiseCancelling || mode == ListeningMode.Transparency) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()
     }

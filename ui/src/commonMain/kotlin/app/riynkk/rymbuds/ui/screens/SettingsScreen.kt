@@ -52,7 +52,7 @@ import app.riynkk.rymbuds.ui.blocks.SwitchRow
 import app.riynkk.rymbuds.ui.blocks.press
 import app.riynkk.rymbuds.ui.icons.BudsIcons
 import app.riynkk.rymbuds.ui.resources.Res
-import app.riynkk.rymbuds.ui.resources.app_blazify
+import app.riynkk.rymbuds.ui.resources.app_alya
 import app.riynkk.rymbuds.ui.resources.app_blazix
 import app.riynkk.rymbuds.ui.resources.app_fitevo
 import app.riynkk.rymbuds.ui.resources.app_nexterm
@@ -248,7 +248,7 @@ private data class OtherApp(val name: String, val about: String, val logo: org.j
 
 /** The developer's other apps; public ones open their code, private ones the developer's page. */
 private val OTHER_APPS = listOf(
-    OtherApp("Blazify", "A free music player and YouTube Music client", Res.drawable.app_blazify, "https://github.com/riynkkazis/alya"),
+    OtherApp("Alya", "A free music player and YouTube Music client", Res.drawable.app_alya, "https://github.com/riynkkazis/alya"),
     OtherApp("Blazix", "A video player with offline viewing and no ads", Res.drawable.app_blazix, PROFILE_URL),
     OtherApp("Fitevo", "Fitness, food and workouts, kept on your phone", Res.drawable.app_fitevo, "https://github.com/riynkkazis/fitevo"),
     OtherApp("NexTerm", "A modern terminal for Windows", Res.drawable.app_nexterm, "https://github.com/riynkkazis/NexTerm"),

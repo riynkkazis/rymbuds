@@ -1,6 +1,6 @@
 import CoreBluetooth
 import Foundation
-import BlazbudsKit
+import RymbudsKit
 
 /// One control link over Bluetooth LE: it connects, finds the earbuds' control service, listens on its notify
 /// characteristic, and writes the drivers' messages in pieces the link takes. All of it runs on the owner's queue.

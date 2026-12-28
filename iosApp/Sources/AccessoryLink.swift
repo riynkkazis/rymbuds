@@ -1,6 +1,6 @@
 import ExternalAccessory
 import Foundation
-import BlazbudsKit
+import RymbudsKit
 
 /// A control link to earbuds that iOS treats as an accessory (Sony, Bose): a session on one of the protocols the app
 /// declares. Its streams run on the main run loop; they only ever read what has arrived and write what fits, so
@@ -35,7 +35,7 @@ final class AccessoryLink: NSObject, BudsWire, StreamDelegate {
             }
             guard let session = EASession(accessory: accessory, forProtocol: name) else {
                 // Inside another app (LiveContainer) only that app's declared protocols open.
-                pipe.failed(reason: "iOS didn't open \(name). Inside LiveContainer accessories can't be reached; Blazbuds needs to be installed as its own app for them", busy: false)
+                pipe.failed(reason: "iOS didn't open \(name). Inside LiveContainer accessories can't be reached; Rymbuds needs to be installed as its own app for them", busy: false)
                 return
             }
             BudsLog.shared.add(line: "iPhone accessory: \(accessory.name) on \(name)")

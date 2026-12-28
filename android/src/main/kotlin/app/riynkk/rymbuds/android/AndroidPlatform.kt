@@ -236,7 +236,12 @@ class AndroidPlatform(
         val basic = { BasicBuds(device.name, scope) { bt.connectedNow() to bt.batteryNow() }.also { it.start() } }
         val key = "jieli_" + device.address
         val known = triedStore.getBooleanOrNull(key)
-        val hasSerial = bt.uuids?.any { it.uuid.toString().equals(app.riynkk.rymbuds.core.huawei.HuaweiBuds.SERIAL, true) } == true
+        val announcedServices = bt.uuids.orEmpty()
+            .map { it.uuid.toString().lowercase() }
+            .distinct()
+            .sorted()
+        val hasSerial = announcedServices.any { it.equals(app.riynkk.rymbuds.core.huawei.HuaweiBuds.SERIAL, true) }
+        note("Unknown Bluetooth device '${device.name}': cached services=${announcedServices.ifEmpty { listOf("none") }.joinToString()}, JieLi SPP=$hasSerial")
         return when {
             known == false || !hasSerial -> basic()
             known == true -> app.riynkk.rymbuds.core.jieli.JieliBuds(device.name, scope, { serial(bt, null) }, { note(it) }).also { it.start() }

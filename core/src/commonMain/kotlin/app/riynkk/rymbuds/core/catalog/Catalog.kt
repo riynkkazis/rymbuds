@@ -17,7 +17,7 @@ enum class Support {
 }
 
 /** Which protocol a model speaks, for picking its driver. */
-enum class Family { Soundcore, Huawei, Jieli, Samsung, Nothing, Melody, Sony, None }
+enum class Family { Soundcore, Huawei, Jieli, Samsung, Nothing, Melody, Sony, Basic, None }
 
 /** What a device looks like, for its picture. */
 enum class Kind { StemBuds, RoundBuds, Headphones, Speaker }
@@ -90,6 +90,9 @@ object Catalog {
         // Galaxy Buds+, Buds Live, Buds Pro, Buds2, Buds3, Buds FE and the rest, by the name Samsung gives them.
         app.riynkk.rymbuds.core.samsung.SamsungModel.of(device.name) != null -> Model(device.name, Support.Full, SAMSUNG_PAIRING, Family.Samsung)
         NOTHING_NAMES.any { it.containsMatchIn(device.name) } -> Model(device.name, Support.Full, GENERIC_PAIRING, Family.Nothing)
+        // The VIVAN Infinity GT2s advertises the standard SPP UUID but did not answer JieLi RCSP login.
+        // Keep it on the honest system-level connection/battery driver until its control protocol is identified.
+        device.name.equals("VIVAN Infinity GT2s", ignoreCase = true) -> Model(device.name, Support.Basic, GENERIC_PAIRING, Family.Basic)
         SONY_NAMES.any { it.containsMatchIn(device.name) } -> Model(device.name, Support.Full, GENERIC_PAIRING, Family.Sony)
         else -> Model(device.name, Support.Basic, GENERIC_PAIRING)
     }

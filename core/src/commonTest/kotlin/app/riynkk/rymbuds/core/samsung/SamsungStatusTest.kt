@@ -183,7 +183,7 @@ class SamsungStatusTest {
         assertEquals(SamsungModel.Buds2, SamsungModel.of("Galaxy Buds2 (A1B2)"))
         assertEquals(SamsungModel.Buds2Pro, SamsungModel.of("Buds2 Pro"))
         assertEquals(SamsungModel.BudsFe, SamsungModel.of("Galaxy Buds FE"))
-        assertEquals(SamsungModel.BudsCore, SamsungModel.of("Galaxy Buds Core"))
+        assertEquals(SamsungModel.RymBudsCore, SamsungModel.of("Galaxy Buds Core"))
         assertEquals(SamsungModel.Buds3, SamsungModel.of("Galaxy Buds3"))
         assertEquals(SamsungModel.Buds3Pro, SamsungModel.of("Galaxy Buds3 Pro"))
         assertEquals(SamsungModel.Buds3Fe, SamsungModel.of("Galaxy Buds3 FE"))

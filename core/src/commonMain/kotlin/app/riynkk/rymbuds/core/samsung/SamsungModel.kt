@@ -25,7 +25,7 @@ enum class SamsungModel(
     Buds2Pro("Galaxy Buds2 Pro", name("(Galaxy )?Buds2 Pro"), NEW, "R510"),
     Buds2("Galaxy Buds2", name("(Galaxy )?Buds2"), NEW, "R177"),
     BudsFe("Galaxy Buds FE", name("(Galaxy )?Buds FE"), NEW, "R400N"),
-    BudsCore("Galaxy Buds Core", name("(Galaxy )?Buds Core"), NEW, "R410"),
+    RymBudsCore("Galaxy Buds Core", name("(Galaxy )?Buds Core"), NEW, "R410"),
     Buds3Pro("Galaxy Buds3 Pro", name("(Galaxy )?Buds3 Pro"), NEW, "R630"),
     Buds3Fe("Galaxy Buds3 FE", name("(Galaxy )?Buds3 FE"), NEW, "R420"),
     Buds3("Galaxy Buds3", name("(Galaxy )?Buds3"), NEW, "R530"),
@@ -66,7 +66,7 @@ enum class SamsungModel(
      */
     val cancelLevels: Int
         get() = when (this) {
-            BudsPro, BudsFe, BudsCore, Buds3Fe -> 2
+            BudsPro, BudsFe, RymBudsCore, Buds3Fe -> 2
             Buds3Pro -> 5
             else -> 0
         }
@@ -111,7 +111,7 @@ enum class SamsungModel(
     fun lock(revision: Int): Lock = when (this) {
         Buds, BudsPlus, BudsLive, BudsPro -> Lock.Simple
         Buds2 -> if (revision >= 4) Lock.Gestures else Lock.Simple
-        Buds2Pro, BudsFe, BudsCore -> Lock.Gestures
+        Buds2Pro, BudsFe, RymBudsCore -> Lock.Gestures
         else -> Lock.None
     }
 

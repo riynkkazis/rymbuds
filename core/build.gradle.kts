@@ -18,7 +18,7 @@ kotlin {
     // The iPhone app links this as a framework.
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
-            baseName = "BudsCore"
+            baseName = "RymBudsCore"
             isStatic = true
         }
     }

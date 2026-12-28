@@ -88,7 +88,7 @@ class IosPlatform(private val bridge: BluetoothBridge) : Platform {
                 ::note,
             ).also { it.start() }
             // Galaxy Buds from the Buds2 on speak only over the classic link, which iOS keeps to itself.
-            Family.Samsung -> basic()
+            Family.Samsung, Family.Basic -> basic()
             Family.None -> when (route) {
                 // A JieLi service on earbuds the app doesn't know by name: try JieLi's login once, as elsewhere.
                 "jieli" -> app.riynkk.rymbuds.core.TryingBuds(

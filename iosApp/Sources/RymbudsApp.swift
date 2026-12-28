@@ -1,10 +1,10 @@
 import SwiftUI
 import UIKit
-import BlazbudsKit
+import RymbudsKit
 
 /// The iPhone app: one window showing the shared Compose screens, with Bluetooth done here in Swift.
 @main
-struct BlazbudsApp: App {
+struct RymbudsApp: App {
     var body: some Scene {
         WindowGroup {
             // The screens draw under the status bar and the home bar themselves, as they do on Android.

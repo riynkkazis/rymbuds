@@ -2,7 +2,7 @@ import CoreBluetooth
 import ExternalAccessory
 import Foundation
 import UIKit
-import BlazbudsKit
+import RymbudsKit
 
 /// The iPhone's Bluetooth for the shared app. iOS lists no paired devices and has no serial ports, so the earbuds
 /// are found three ways:
@@ -18,7 +18,7 @@ import BlazbudsKit
 final class Bluetooth: NSObject, BluetoothBridge, CBCentralManagerDelegate {
     static let shared = Bluetooth()
 
-    let queue = DispatchQueue(label: "com.blazify.buds.bluetooth")
+    let queue = DispatchQueue(label: "app.riynkk.rymbuds.bluetooth")
     private let queueKey = DispatchSpecificKey<Bool>()
     private(set) var central: CBCentralManager!
 
@@ -57,7 +57,7 @@ final class Bluetooth: NSObject, BluetoothBridge, CBCentralManagerDelegate {
         // app declares; asking for it without the mode would stop the app.
         let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []
         if modes.contains("bluetooth-central") {
-            options[CBCentralManagerOptionRestoreIdentifierKey] = "com.blazify.buds.central"
+            options[CBCentralManagerOptionRestoreIdentifierKey] = "app.riynkk.rymbuds.central"
         }
         central = CBCentralManager(delegate: self, queue: queue, options: options)
         EAAccessoryManager.shared().registerForLocalNotifications()
@@ -120,7 +120,7 @@ final class Bluetooth: NSObject, BluetoothBridge, CBCentralManagerDelegate {
         }
         queue.async { [self] in
             guard central.state == .poweredOn else {
-                pipe.failed(reason: "Bluetooth is off or not allowed for Blazbuds", busy: false)
+                pipe.failed(reason: "Bluetooth is off or not allowed for Rymbuds", busy: false)
                 return
             }
             guard let uuid = UUID(uuidString: id), let peripheral = central.retrievePeripherals(withIdentifiers: [uuid]).first else {

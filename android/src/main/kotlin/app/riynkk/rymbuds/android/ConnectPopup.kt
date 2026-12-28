@@ -43,6 +43,7 @@ import app.riynkk.rymbuds.R
 import app.riynkk.rymbuds.core.model.BudsState
 import app.riynkk.rymbuds.ui.LocalPrefs
 import app.riynkk.rymbuds.ui.Prefs
+import app.riynkk.rymbuds.ui.RuleBook
 import app.riynkk.rymbuds.ui.blocks.ConnectCard
 import app.riynkk.rymbuds.ui.theme.BudsTheme
 import com.russhwolf.settings.Settings
@@ -192,7 +193,7 @@ class ConnectReceiver : BroadcastReceiver() {
                 delay(1_200)
                 // While the app is open it runs these itself, on its own link.
                 if (Remote.live == null) {
-                    Automations.run(app, app.riynkk.rymbuds.ui.RuleBook().forConnect(System.currentTimeMillis()))
+                    Automations.run(app, RuleBook().forConnect(System.currentTimeMillis()))
                 }
                 if (!on || ConnectPopup.appInFront) return@launch
                 if (allowed) {

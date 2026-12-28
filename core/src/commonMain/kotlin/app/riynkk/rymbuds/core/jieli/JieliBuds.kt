@@ -46,7 +46,7 @@ class JieliBuds(
     private val verdict: ((Boolean) -> Unit)? = null,
 ) : Buds {
     private var decided = false
-    private val flow = MutableStateFlow(BudsState(name, "", Link.Connecting))
+    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting))
     override val state: StateFlow<BudsState> = flow
     private var connection: Connection? = null
     private var runner: Job? = null

@@ -23,7 +23,7 @@ val appVersion = "1.3.0"
 
 compose.desktop {
     application {
-        mainClass = "com.blazify.buds.desktop.MainKt"
+        mainClass = "app.riynkk.rymbuds.desktop.MainKt"
         // A small app: a small heap the collector gives back.
         // The last one lets the app name its window class, so the Linux dash shows its logo instead of a gear.
         jvmArgs("-Xmx160m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
@@ -56,7 +56,7 @@ compose.desktop {
 
 // Draws the app with the real earbuds, off screen: ./gradlew :desktop:shot -Pargs="folder 412 915 dark 6"
 tasks.register<JavaExec>("shot") {
-    mainClass.set("com.blazify.buds.desktop.ShotKt")
+    mainClass.set("app.riynkk.rymbuds.desktop.ShotKt")
     classpath = sourceSets["main"].runtimeClasspath
     args = (project.findProperty("args") as String? ?: "").split(" ").filter { it.isNotBlank() }
 }

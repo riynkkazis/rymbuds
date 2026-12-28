@@ -6,8 +6,8 @@
     <capability android:name="actions.intent.OPEN_APP_FEATURE">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.blazify.buds"
-            android:targetClass="com.blazify.buds.android.ActionActivity">
+            android:targetPackage="app.riynkk.rymbuds"
+            android:targetClass="app.riynkk.rymbuds.android.ActionActivity">
             <parameter android:name="feature" android:key="feature" />
         </intent>
     </capability>
@@ -19,7 +19,7 @@
         android:shortcutShortLabel="@string/shortcut_cancelling"
         android:shortcutLongLabel="@string/shortcut_cancelling">
         <intent android:action="android.intent.action.VIEW" android:data="rymbuds://mode/noise-cancelling"
-            android:targetPackage="com.blazify.buds" android:targetClass="com.blazify.buds.android.ActionActivity" />
+            android:targetPackage="app.riynkk.rymbuds" android:targetClass="app.riynkk.rymbuds.android.ActionActivity" />
         <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
             <parameter-binding android:key="feature" android:value="@array/feature_cancelling" />
         </capability-binding>
@@ -32,7 +32,7 @@
         android:shortcutShortLabel="@string/shortcut_transparency"
         android:shortcutLongLabel="@string/shortcut_transparency">
         <intent android:action="android.intent.action.VIEW" android:data="rymbuds://mode/transparency"
-            android:targetPackage="com.blazify.buds" android:targetClass="com.blazify.buds.android.ActionActivity" />
+            android:targetPackage="app.riynkk.rymbuds" android:targetClass="app.riynkk.rymbuds.android.ActionActivity" />
         <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
             <parameter-binding android:key="feature" android:value="@array/feature_transparency" />
         </capability-binding>
@@ -45,7 +45,7 @@
         android:shortcutShortLabel="@string/shortcut_normal"
         android:shortcutLongLabel="@string/shortcut_normal">
         <intent android:action="android.intent.action.VIEW" android:data="rymbuds://mode/normal"
-            android:targetPackage="com.blazify.buds" android:targetClass="com.blazify.buds.android.ActionActivity" />
+            android:targetPackage="app.riynkk.rymbuds" android:targetClass="app.riynkk.rymbuds.android.ActionActivity" />
         <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
             <parameter-binding android:key="feature" android:value="@array/feature_normal" />
         </capability-binding>
@@ -58,7 +58,7 @@
         android:shortcutShortLabel="@string/shortcut_find"
         android:shortcutLongLabel="@string/shortcut_find_long">
         <intent android:action="android.intent.action.VIEW" android:data="rymbuds://find"
-            android:targetPackage="com.blazify.buds" android:targetClass="com.blazify.buds.android.ActionActivity" />
+            android:targetPackage="app.riynkk.rymbuds" android:targetClass="app.riynkk.rymbuds.android.ActionActivity" />
         <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
             <parameter-binding android:key="feature" android:value="@array/feature_find" />
         </capability-binding>

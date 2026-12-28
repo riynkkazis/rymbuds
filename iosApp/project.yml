@@ -59,7 +59,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.blazify.buds
+        PRODUCT_BUNDLE_IDENTIFIER: app.riynkk.rymbuds
         PRODUCT_NAME: Rymbuds
         MARKETING_VERSION: "1.3.0"
         CURRENT_PROJECT_VERSION: "1"

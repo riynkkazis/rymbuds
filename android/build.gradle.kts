@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.blazify.buds"
+    namespace = "app.riynkk.rymbuds"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.blazify.buds"
+        applicationId = "app.riynkk.rymbuds"
         minSdk = 26
         targetSdk = 36
         versionCode = 10300

@@ -9,7 +9,7 @@ kotlin {
     jvmToolchain(21)
 
     android {
-        namespace = "com.blazify.buds.ui"
+        namespace = "app.riynkk.rymbuds.ui"
         compileSdk = 37
         minSdk = 26
         androidResources { enable = true }
@@ -54,5 +54,5 @@ kotlin {
 }
 
 compose.resources {
-    packageOfResClass = "com.blazify.buds.ui.resources"
+    packageOfResClass = "app.riynkk.rymbuds.ui.resources"
 }

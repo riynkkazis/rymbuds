@@ -74,8 +74,8 @@ echo "Checking the Kotlin names Swift calls…"
 if python3 - <<'EOF'
 import re, sys, pathlib
 kotlin = "".join(pathlib.Path(p).read_text() for p in [
-    "ui/src/iosMain/kotlin/com/blazify/buds/ui/Bridge.kt",
-    "ui/src/iosMain/kotlin/com/blazify/buds/ui/MainViewController.kt",
+    "ui/src/iosMain/kotlin/app/riynkk/rymbuds/ui/Bridge.kt",
+    "ui/src/iosMain/kotlin/app/riynkk/rymbuds/ui/MainViewController.kt",
 ])
 stub = pathlib.Path("iosApp/checks/stubs/RymbudsKit.swift").read_text()
 problems = []

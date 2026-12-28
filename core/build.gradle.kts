@@ -7,7 +7,7 @@ kotlin {
     jvmToolchain(21)
 
     android {
-        namespace = "com.blazify.buds.core"
+        namespace = "app.riynkk.rymbuds.core"
         compileSdk = 37
         minSdk = 26
     }

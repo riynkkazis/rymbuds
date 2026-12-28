@@ -1,7 +1,7 @@
 import CoreBluetooth
 import ExternalAccessory
 import Foundation
-import BlazbudsKit
+import RymbudsKit
 
 /// Help › Bluetooth check: everything iOS reports about Bluetooth and the earbuds, as text to paste into a report.
 /// It lists the peripherals connected on each known service, opens each one the app isn't using to list its
@@ -46,7 +46,7 @@ final class BluetoothCheck: NSObject, CBPeripheralDelegate {
 
     func run() {
         let central = owner.central!
-        lines.append("Blazbuds Bluetooth check · \(device)")
+        lines.append("Rymbuds Bluetooth check · \(device)")
         lines.append("Bluetooth: \(Bluetooth.describe(central.state)) · permission: \(Bluetooth.describe(CBManager.authorization))")
         let declared = Bundle.main.object(forInfoDictionaryKey: "UISupportedExternalAccessoryProtocols") as? [String] ?? []
         lines.append("App: \(Bundle.main.bundleIdentifier ?? "?") · accessory protocols it can open: \(declared.isEmpty ? "none (inside LiveContainer?)" : declared.joined(separator: ", "))")

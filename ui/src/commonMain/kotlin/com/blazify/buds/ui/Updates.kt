@@ -5,9 +5,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 /** Where Rymbuds is published, and the page for anything else from its maker. */
-const val REPO = "rajendra7169/rymbuds"
+const val REPO = "riynkkazis/rymbuds"
 const val REPO_URL = "https://github.com/$REPO"
-const val PROFILE_URL = "https://github.com/rajendra7169"
+const val PROFILE_URL = "https://github.com/riynkkazis"
 
 /** One published version: its number, what changed, its page, and the files it offers by name. */
 data class Release(val version: String, val notes: String, val page: String, val files: Map<String, String>) {

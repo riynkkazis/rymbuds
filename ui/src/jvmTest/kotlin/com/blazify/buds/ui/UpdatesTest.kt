@@ -20,9 +20,9 @@ class UpdatesTest {
         // Shaped like GitHub's real answer: the release's page first, the author's page later, assets before the body.
         val json = """
             {"url":"https://api.github.com/x","html_url":"https://github.com/riynkkazis/rymbuds/releases/tag/v1.3.0",
-             "id":1,"author":{"login":"rajendra7169","html_url":"https://github.com/rajendra7169"},
+             "id":1,"author":{"login":"riynkkazis","html_url":"https://github.com/riynkkazis"},
              "tag_name":"v1.3.0","name":"Rymbuds 1.3.0","assets":[
-               {"name":"rymbuds-1.3.0.apk","uploader":{"login":"rajendra7169"},"browser_download_url":"https://github.com/d/rymbuds-1.3.0.apk"},
+               {"name":"rymbuds-1.3.0.apk","uploader":{"login":"riynkkazis"},"browser_download_url":"https://github.com/d/rymbuds-1.3.0.apk"},
                {"name":"rymbuds_1.3.0_amd64.deb","browser_download_url":"https://github.com/d/rymbuds_1.3.0_amd64.deb"}],
              "body":"## New\n- Find rings the earbuds \"themselves\"\n- café"}
         """.trimIndent()

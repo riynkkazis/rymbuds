@@ -217,12 +217,12 @@ private fun DeveloperPanel() {
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Image(
-                painterResource(Res.drawable.developer_photo), "Rajendra Pandey",
+                painterResource(Res.drawable.developer_photo), "Riyank azis",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(64.dp).clip(CircleShape).border(2.dp, palette.accent, CircleShape),
             )
             Column(Modifier.weight(1f)) {
-                Text("Rajendra Pandey", style = MaterialTheme.typography.titleMedium, color = palette.text, fontWeight = FontWeight.SemiBold)
+                Text("Riyank azis", style = MaterialTheme.typography.titleMedium, color = palette.text, fontWeight = FontWeight.SemiBold)
                 Text("Builds Rymbuds", style = MaterialTheme.typography.bodySmall, color = palette.muted)
             }
         }
@@ -242,16 +242,16 @@ private fun DeveloperPanel() {
     }
 }
 
-private const val WEBSITE_URL = "https://rajendrapandey.info.np"
+private const val WEBSITE_URL = "https://riynkkazis.info.np"
 
 private data class OtherApp(val name: String, val about: String, val logo: org.jetbrains.compose.resources.DrawableResource, val url: String)
 
 /** The developer's other apps; public ones open their code, private ones the developer's page. */
 private val OTHER_APPS = listOf(
-    OtherApp("Blazify", "A free music player and YouTube Music client", Res.drawable.app_blazify, "https://github.com/rajendra7169/blazify"),
+    OtherApp("Blazify", "A free music player and YouTube Music client", Res.drawable.app_blazify, "https://github.com/riynkkazis/alya"),
     OtherApp("Blazix", "A video player with offline viewing and no ads", Res.drawable.app_blazix, PROFILE_URL),
-    OtherApp("Fitevo", "Fitness, food and workouts, kept on your phone", Res.drawable.app_fitevo, "https://github.com/rajendra7169/fitevo"),
-    OtherApp("NexTerm", "A modern terminal for Windows", Res.drawable.app_nexterm, "https://github.com/rajendra7169/NexTerm"),
+    OtherApp("Fitevo", "Fitness, food and workouts, kept on your phone", Res.drawable.app_fitevo, "https://github.com/riynkkazis/fitevo"),
+    OtherApp("NexTerm", "A modern terminal for Windows", Res.drawable.app_nexterm, "https://github.com/riynkkazis/NexTerm"),
 )
 
 @Composable

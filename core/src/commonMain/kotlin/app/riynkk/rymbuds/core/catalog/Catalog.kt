@@ -91,7 +91,7 @@ object Catalog {
         app.riynkk.rymbuds.core.samsung.SamsungModel.of(device.name) != null -> Model(device.name, Support.Full, SAMSUNG_PAIRING, Family.Samsung)
         NOTHING_NAMES.any { it.containsMatchIn(device.name) } -> Model(device.name, Support.Full, GENERIC_PAIRING, Family.Nothing)
         // The VIVAN Infinity GT2s advertises the standard SPP UUID but did not answer JieLi RCSP login.
-        // Keep it on the honest system-level connection/battery driver until its control protocol is identified.
+        // Keep it on the honest system-level connection/battery driver; Android runs a passive SPP probe for logs.
         device.name.equals("VIVAN Infinity GT2s", ignoreCase = true) -> Model(device.name, Support.Basic, GENERIC_PAIRING, Family.Basic)
         SONY_NAMES.any { it.containsMatchIn(device.name) } -> Model(device.name, Support.Full, GENERIC_PAIRING, Family.Sony)
         else -> Model(device.name, Support.Basic, GENERIC_PAIRING)
@@ -145,7 +145,7 @@ object Catalog {
     fun kind(name: String): Kind {
         val n = name.lowercase()
         return when {
-            n.startsWith("ultima boom") || n.startsWith("earbuds x") -> Kind.StemBuds
+            n.startsWith("ultima boom") || n.startsWith("earbuds x") || n.contains("vivan infinity gt2s") -> Kind.StemBuds
             listOf("speaker", "boom", "flip", "charge", "motion", "soundlink", "partybox", "go ").any { it in n } -> Kind.Speaker
             listOf("wh-", "headphone", "space", "life q", "q20", "q30", "q35", "q45", "qc4", "qc45", "700", "max", "momentum 4", "rockerz", "tune 7", "life tune", "q11", "vortex").any { it in n } -> Kind.Headphones
             listOf("liberty", "airpods", "freebuds pro", "buds pro", "x7e", "nothing ear", "pixel buds pro").any { it in n } -> Kind.StemBuds

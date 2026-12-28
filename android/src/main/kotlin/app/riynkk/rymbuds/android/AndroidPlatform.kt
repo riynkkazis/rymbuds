@@ -21,7 +21,9 @@ import app.riynkk.rymbuds.core.model.Buds
 import app.riynkk.rymbuds.core.soundcore.A3947
 import app.riynkk.rymbuds.core.soundcore.SoundcoreBuds
 import app.riynkk.rymbuds.ui.Platform
+import app.riynkk.rymbuds.core.hex2
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.UUID
@@ -75,7 +77,12 @@ class AndroidPlatform(
                 listOf({ socket(bt, app.riynkk.rymbuds.core.oneplus.Melody.SERVICE) }, { serial(bt, null) }),
                 { note(it) },
             ).also { it.start() }
-            Family.Basic -> BasicBuds(device.name, scope) { bt.connectedNow() to bt.batteryNow() }.also { it.start() }
+            Family.Basic -> BasicBuds(device.name, scope) { bt.connectedNow() to bt.batteryNow() }.also {
+                it.start()
+                if (device.name.contains("VIVAN Infinity GT2s", ignoreCase = true)) {
+                    probeBasicSpp(device, bt, scope)
+                }
+            }
             Family.Sony -> app.riynkk.rymbuds.core.sony.SonyBuds(
                 device.name, scope,
                 listOf({ service(bt, app.riynkk.rymbuds.core.sony.Sony.SERVICE_V2) }, { service(bt, app.riynkk.rymbuds.core.sony.Sony.SERVICE_V1) }),
@@ -242,7 +249,7 @@ class AndroidPlatform(
             .distinct()
             .sorted()
         val hasSerial = announcedServices.any { it.equals(app.riynkk.rymbuds.core.huawei.HuaweiBuds.SERIAL, true) }
-        note("Unknown Bluetooth device '${device.name}': cached services=${announcedServices.ifEmpty { listOf("none") }.joinToString()}, JieLi SPP=$hasSerial")
+        note("Unknown Bluetooth device '${device.name}': cached services=${announcedServices.ifEmpty { listOf("none") }.joinToString()}, SPP(00001101)=$hasSerial")
         return when {
             known == false || !hasSerial -> basic()
             known == true -> app.riynkk.rymbuds.core.jieli.JieliBuds(device.name, scope, { serial(bt, null) }, { note(it) }).also { it.start() }
@@ -252,6 +259,58 @@ class AndroidPlatform(
                 basic,
                 { works -> triedStore.putBoolean(key, works) },
             )
+        }
+    }
+
+    /**
+     * Passive read-only SPP diagnostic probe for devices on Family.Basic (such as VIVAN Infinity GT2s).
+     * Logs cached services, system battery readout, and any bytes sent automatically on RFCOMM connect.
+     */
+    private fun probeBasicSpp(device: Device, bt: BluetoothDevice, scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            val services = bt.uuids.orEmpty()
+                .map { it.uuid.toString().lowercase() }
+                .distinct()
+                .sorted()
+            val hasSpp = services.any { it.equals(HuaweiBuds.SERIAL, true) }
+            val sysBat = runCatching { bt.batteryNow() }.getOrNull()
+            note("${device.name} probe: connected=${bt.connectedNow()}, sysBattery=${sysBat ?: "null"}, SPP(00001101)=$hasSpp, services=${services.ifEmpty { listOf("none") }.joinToString()}")
+            if (!hasSpp) return@launch
+
+            val socket = runCatching {
+                bt.createRfcommSocketToServiceRecord(UUID.fromString(HuaweiBuds.SERIAL))
+            }.getOrElse { e ->
+                note("GT2s SPP probe create failed: ${e.message}")
+                return@launch
+            }
+            try {
+                socket.connect()
+                note("GT2s SPP probe: RFCOMM connected; waiting passively for incoming bytes (up to 1.8s)")
+                val input = socket.inputStream
+                val buf = ByteArray(256)
+                val deadline = System.currentTimeMillis() + 1800L
+                val collected = mutableListOf<Byte>()
+                while (System.currentTimeMillis() < deadline && collected.size < 128) {
+                    val avail = runCatching { input.available() }.getOrDefault(0)
+                    if (avail > 0) {
+                        val n = runCatching { input.read(buf, 0, minOf(avail, buf.size)) }.getOrDefault(-1)
+                        if (n <= 0) break
+                        for (i in 0 until n) collected.add(buf[i])
+                    } else {
+                        Thread.sleep(80L)
+                    }
+                }
+                if (collected.isNotEmpty()) {
+                    val hex = collected.joinToString(" ") { it.hex2() }
+                    note("GT2s SPP probe RX (${collected.size} bytes): $hex")
+                } else {
+                    note("GT2s SPP probe RX: no unsolicited bytes received")
+                }
+            } catch (e: IOException) {
+                note("GT2s SPP probe connect/read failed: ${e.message}")
+            } finally {
+                runCatching { socket.close() }
+            }
         }
     }
 

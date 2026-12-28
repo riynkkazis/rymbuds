@@ -75,6 +75,7 @@ class AndroidPlatform(
                 listOf({ socket(bt, app.riynkk.rymbuds.core.oneplus.Melody.SERVICE) }, { serial(bt, null) }),
                 { note(it) },
             ).also { it.start() }
+            Family.Basic -> BasicBuds(device.name, scope) { bt.connectedNow() to bt.batteryNow() }.also { it.start() }
             Family.Sony -> app.riynkk.rymbuds.core.sony.SonyBuds(
                 device.name, scope,
                 listOf({ service(bt, app.riynkk.rymbuds.core.sony.Sony.SERVICE_V2) }, { service(bt, app.riynkk.rymbuds.core.sony.Sony.SERVICE_V1) }),

@@ -6,9 +6,9 @@ plugins {
 }
 
 val releaseKeystoreFile = layout.projectDirectory.file("keystore/release.keystore").asFile
-val releaseStorePassword = providers.environmentVariable("STORE_PASSWORD").orNull
-val releaseKeyAlias = providers.environmentVariable("KEY_ALIAS").orNull
-val releaseKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull
+val releaseStorePassword = providers.environmentVariable("RYM_STORE_PASS").orNull
+val releaseKeyAlias = providers.environmentVariable("RYM_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("RYM_KEY_PASS").orNull
 
 android {
     namespace = "app.htcbuds"
@@ -49,10 +49,10 @@ tasks.configureEach {
     if (name == "validateSigningRelease" || name == "packageRelease") {
         doFirst {
             val missing = buildList {
-                if (!releaseKeystoreFile.isFile) add("KEYSTORE_BASE64 (keystore file not decoded)")
-                if (releaseStorePassword.isNullOrBlank()) add("STORE_PASSWORD")
-                if (releaseKeyAlias.isNullOrBlank()) add("KEY_ALIAS")
-                if (releaseKeyPassword.isNullOrBlank()) add("KEY_PASSWORD")
+                if (!releaseKeystoreFile.isFile) add("RYM_KEYSTORE (keystore file not decoded)")
+                if (releaseStorePassword.isNullOrBlank()) add("RYM_STORE_PASS")
+                if (releaseKeyAlias.isNullOrBlank()) add("RYM_KEY_ALIAS")
+                if (releaseKeyPassword.isNullOrBlank()) add("RYM_KEY_PASS")
             }
             check(missing.isEmpty()) {
                 "Release signing is not configured. Missing: ${missing.joinToString()}"

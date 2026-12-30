@@ -80,7 +80,11 @@ object HtcNe40Protocol {
         TouchAction.None,
     )
 
-    /** Best-known Bluetrum / AuraIntelli key function ID mapping (observed: 0x04, 0x07, 0x08, 0xFF). */
+    /**
+     * Best-known Bluetrum / AuraIntelli key function ID mapping.
+     * Live hardware CMD 0x05 returned: 00 07 07 08 FF 07 04 08 FF (0x04, 0x07, 0x08, 0xFF).
+     * Both 0x02 and 0x07 decode to PlayPause; 0x07 is sent to match live firmware responses.
+     */
     fun touchActionFromCode(code: Int): TouchAction = when (code and 0xFF) {
         0x00, 0xFF -> TouchAction.None
         0x01 -> TouchAction.VoiceAssistant
@@ -206,6 +210,24 @@ object HtcNe40Protocol {
         val right = (frame.payload[2].toInt() and 0xFF).takeIf { it in 0..100 }
         val case = (frame.payload[3].toInt() and 0xFF).takeIf { it in 0..100 }
         return BatteryStatus(flags, left, right, case)
+    }
+
+    /** Returns true if a command ACK payload is empty or starts with status 0x00. */
+    fun parseAckOk(frame: Frame): Boolean =
+        frame.payload.isEmpty() || (frame.payload[0].toInt() and 0xFF) == 0
+
+    /** Parses a CMD_GET_VOLUME (0x0B) response payload: [status, volume]. */
+    fun parseVolume(frame: Frame): Int? {
+        if (frame.command != CMD_GET_VOLUME || frame.payload.size < 2) return null
+        if ((frame.payload[0].toInt() and 0xFF) != 0) return null
+        return (frame.payload[1].toInt() and 0xFF).coerceIn(0, 100)
+    }
+
+    /** Parses a CMD_IS_SUPPORT_ANC (0x03) response payload: [status, supported]. */
+    fun parseAncSupport(frame: Frame): Boolean? {
+        if (frame.command != CMD_IS_SUPPORT_ANC || frame.payload.size < 2) return null
+        if ((frame.payload[0].toInt() and 0xFF) != 0) return null
+        return (frame.payload[1].toInt() and 0xFF) != 0
     }
 
     /** Parses a CMD_GET_EQ (0x02) response payload: [status, presetId]. */

@@ -1,10 +1,15 @@
 package app.riynkk.rymbuds.core.htc
 
+import app.riynkk.rymbuds.core.model.Ear
+import app.riynkk.rymbuds.core.model.Press
+import app.riynkk.rymbuds.core.model.TouchAction
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HtcNe40ProtocolTest {
     @Test
@@ -62,5 +67,48 @@ class HtcNe40ProtocolTest {
         assertEquals(100, battery.right)
         assertEquals(46, battery.case)
         assertNull(HtcNe40Protocol.parseBattery(HtcNe40Protocol.Frame(0x02, 0x02, byteArrayOf(0, 1, 2, 3))))
+    }
+
+    @Test
+    fun encodesSearchDeviceStartAndStop() {
+        assertContentEquals(
+            byteArrayOf(0x88.toByte(), 0x88.toByte(), 0x0A, 0x01, 0x01, 0x01),
+            HtcNe40Protocol.searchDevice(true),
+        )
+        assertContentEquals(
+            byteArrayOf(0x88.toByte(), 0x88.toByte(), 0x0A, 0x01, 0x01, 0x00),
+            HtcNe40Protocol.searchDevice(false),
+        )
+    }
+
+    @Test
+    fun parsesVerifiedLiveKeysEqAncAndAck() {
+        val keysFrame = HtcNe40Protocol.parseFrame(
+            byteArrayOf(0x88.toByte(), 0x88.toByte(), 0x05, 0x02, 0x09, 0x00, 0x07, 0x07, 0x08, 0xFF.toByte(), 0x07, 0x04, 0x08, 0xFF.toByte()),
+        )
+        assertNotNull(keysFrame)
+        val keys = HtcNe40Protocol.parseKeySettings(keysFrame)
+        assertNotNull(keys)
+        assertEquals(TouchAction.PlayPause, keys[Ear.Left to Press.Single])
+        assertEquals(TouchAction.PlayPause, keys[Ear.Left to Press.Double])
+        assertEquals(TouchAction.GamingMode, keys[Ear.Left to Press.Triple])
+        assertNull(keys[Ear.Left to Press.Long])
+        assertEquals(TouchAction.NextSong, keys[Ear.Right to Press.Double])
+
+        val eqFrame = HtcNe40Protocol.parseFrame(byteArrayOf(0x88.toByte(), 0x88.toByte(), 0x02, 0x02, 0x02, 0x00, 0x03))
+        assertNotNull(eqFrame)
+        assertEquals(3, HtcNe40Protocol.parseEqPreset(eqFrame))
+
+        val ancFrame = HtcNe40Protocol.parseFrame(byteArrayOf(0x88.toByte(), 0x88.toByte(), 0x03, 0x02, 0x02, 0x00, 0x00))
+        assertNotNull(ancFrame)
+        assertEquals(false, HtcNe40Protocol.parseAncSupport(ancFrame))
+
+        val volFrame = HtcNe40Protocol.parseFrame(byteArrayOf(0x88.toByte(), 0x88.toByte(), 0x0B, 0x02, 0x02, 0x00, 0x0E))
+        assertNotNull(volFrame)
+        assertEquals(14, HtcNe40Protocol.parseVolume(volFrame))
+
+        assertTrue(HtcNe40Protocol.parseAckOk(HtcNe40Protocol.Frame(0x0A, 0x02, byteArrayOf())))
+        assertTrue(HtcNe40Protocol.parseAckOk(HtcNe40Protocol.Frame(0x0A, 0x02, byteArrayOf(0x00))))
+        assertFalse(HtcNe40Protocol.parseAckOk(HtcNe40Protocol.Frame(0x0A, 0x02, byteArrayOf(0x01))))
     }
 }

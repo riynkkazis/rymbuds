@@ -59,6 +59,8 @@ data class BudsState(
     val canFitTest: Boolean = false,
     /** A sound shaped to the person's ears, kept on the earbuds; null if these earbuds can't hold one. */
     val earPrint: EarPrintState? = null,
+    /** Vendor-specific extras shown only for HTC NE40 earbuds; null for every other model. */
+    val htcNe40: HtcNe40Extras? = null,
 ) {
     val isReady: Boolean get() = link == Link.Connected
 }
@@ -242,6 +244,14 @@ data class VolumeLimit(val enabled: Boolean, val decibels: Int, val choices: Lis
 
 data class AutoPowerOff(val enabled: Boolean, val minutes: Int, val choices: List<Int>)
 
+/** Vendor-specific controls/info populated solely by [app.riynkk.rymbuds.core.htc.HtcNe40Buds]. */
+data class HtcNe40Extras(
+    val volume: Int? = null,
+    val sleepMusic: Boolean = false,
+    val wallpaperInfo: String? = null,
+    val ancSupported: Boolean? = null,
+)
+
 /** Everything a screen can ask the earbuds to change. */
 sealed interface Change {
     data class Mode(val mode: ListeningMode) : Change
@@ -269,4 +279,10 @@ sealed interface Change {
     data class HostConnection(val address: String, val connect: Boolean) : Change
     data class Forget(val address: String) : Change
     data object ResetControls : Change
+    // HTC NE40-only vendor actions (ignored by other drivers).
+    data class HtcNe40Name(val name: String) : Change
+    data class HtcNe40Volume(val level: Int) : Change
+    data class HtcNe40SleepMusic(val on: Boolean) : Change
+    data object HtcNe40FactoryReset : Change
+    data object HtcNe40RefreshExtras : Change
 }

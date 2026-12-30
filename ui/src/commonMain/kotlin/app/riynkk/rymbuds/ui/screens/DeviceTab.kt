@@ -18,6 +18,7 @@ fun DeviceTab(state: BudsState, change: (Change) -> Unit, inactive: Boolean = fa
             HostsSection(state, change)
             SafeVolumeSection(state, change)
             PromptsSection(state, change)
+            HtcNe40Section(state, change)
             AboutSection(state)
         }
         Panel(padding = 8.dp) {

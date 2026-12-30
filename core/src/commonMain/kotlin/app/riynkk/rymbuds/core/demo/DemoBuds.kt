@@ -147,4 +147,9 @@ fun BudsState.with(change: Change): BudsState = when (change) {
     is Change.EarPrintOn -> copy(earPrint = earPrint?.copy(on = change.on))
     is Change.HearingTestMode -> this
     Change.ResetControls -> this
+    is Change.HtcNe40Name -> copy(name = change.name)
+    is Change.HtcNe40Volume -> copy(htcNe40 = htcNe40?.copy(volume = change.level))
+    is Change.HtcNe40SleepMusic -> copy(htcNe40 = htcNe40?.copy(sleepMusic = change.on))
+    Change.HtcNe40FactoryReset -> this
+    Change.HtcNe40RefreshExtras -> this
 }

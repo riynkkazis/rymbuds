@@ -8,6 +8,7 @@ import app.riynkk.rymbuds.core.model.BudsState
 import app.riynkk.rymbuds.core.model.Change
 import app.riynkk.rymbuds.core.model.EarPrintState
 import app.riynkk.rymbuds.core.model.Equalizer
+import app.riynkk.rymbuds.core.model.HtcNe40Extras
 import app.riynkk.rymbuds.core.model.Link
 import app.riynkk.rymbuds.core.model.TouchControls
 import kotlinx.coroutines.CancellationException
@@ -41,7 +42,7 @@ class HtcNe40Buds(
     private val log: (String) -> Unit = {},
     private val onCustomEq: ((List<Double>?) -> Unit)? = null,
 ) : Buds {
-    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting, canRing = true))
+    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting, canRing = true, htcNe40 = HtcNe40Extras()))
     override val state: StateFlow<BudsState> = flow
 
     private val sending = Mutex()
@@ -49,6 +50,9 @@ class HtcNe40Buds(
     private var connection: Connection? = null
     private var runner: Job? = null
     @kotlin.concurrent.Volatile private var watching = true
+    @kotlin.concurrent.Volatile private var ringingWanted = false
+    @kotlin.concurrent.Volatile private var pendingRingStop = false
+    @kotlin.concurrent.Volatile private var ancSupported: Boolean? = null
 
     fun start() {
         if (runner != null) return
@@ -114,6 +118,14 @@ class HtcNe40Buds(
     }
 
     private suspend fun requestInitialState() {
+        // If a Find My Earbuds stop command failed while disconnected, flush it immediately on reconnect.
+        if (pendingRingStop && !ringingWanted) {
+            log("HTC NE40 flushing pending searchDevice stop on reconnect")
+            send(HtcNe40Protocol.searchDevice(false))
+            delay(120)
+            send(HtcNe40Protocol.searchDevice(false))
+            delay(80)
+        }
         send(HtcNe40Protocol.getBattery())
         delay(80)
         send(HtcNe40Protocol.getDeviceStatus())
@@ -124,9 +136,13 @@ class HtcNe40Buds(
         delay(80)
         send(HtcNe40Protocol.isSupportAnc())
         delay(80)
-        send(HtcNe40Protocol.getAnc())
-        delay(80)
+        if (ancSupported != false) {
+            send(HtcNe40Protocol.getAnc())
+            delay(80)
+        }
         send(HtcNe40Protocol.getKeySetting())
+        delay(80)
+        send(HtcNe40Protocol.getWallPaperInfo())
     }
 
     private fun handleFrame(frame: HtcNe40Protocol.Frame) {
@@ -179,14 +195,52 @@ class HtcNe40Buds(
                     }
                 }
             }
-            HtcNe40Protocol.CMD_SET_EQ -> log("HTC NE40 EQ set ack: $payloadHex")
-            HtcNe40Protocol.CMD_SET_KEY_SETTING -> log("HTC NE40 key set ack: $payloadHex")
-            HtcNe40Protocol.CMD_SEARCH_DEVICE -> log("HTC NE40 search ack: $payloadHex")
-            HtcNe40Protocol.CMD_IS_SUPPORT_ANC -> log("HTC NE40 ANC support: $payloadHex")
+            HtcNe40Protocol.CMD_SET_EQ -> {
+                val ok = HtcNe40Protocol.parseAckOk(frame)
+                log("HTC NE40 EQ set ack: $payloadHex (ok=$ok)")
+                scope.launch {
+                    delay(120)
+                    runCatching { send(HtcNe40Protocol.getEq()) }
+                }
+            }
+            HtcNe40Protocol.CMD_SET_KEY_SETTING -> {
+                val ok = HtcNe40Protocol.parseAckOk(frame)
+                log("HTC NE40 key set ack: $payloadHex (ok=$ok)")
+                // Re-query firmware key table so UI reflects what the earbuds actually saved.
+                scope.launch {
+                    delay(120)
+                    runCatching { send(HtcNe40Protocol.getKeySetting()) }
+                }
+            }
+            HtcNe40Protocol.CMD_SEARCH_DEVICE -> {
+                val ok = HtcNe40Protocol.parseAckOk(frame)
+                log("HTC NE40 search ack: $payloadHex (ok=$ok)")
+                if (ok && !ringingWanted) {
+                    pendingRingStop = false
+                }
+            }
+            HtcNe40Protocol.CMD_IS_SUPPORT_ANC -> {
+                val supported = HtcNe40Protocol.parseAncSupport(frame)
+                if (supported != null) {
+                    ancSupported = supported
+                    flow.update { cur -> cur.copy(htcNe40 = (cur.htcNe40 ?: HtcNe40Extras()).copy(ancSupported = supported)) }
+                }
+                log("HTC NE40 ANC support: $payloadHex (supported=$supported)")
+            }
             HtcNe40Protocol.CMD_GET_ANC -> log("HTC NE40 ANC state: $payloadHex")
-            HtcNe40Protocol.CMD_GET_VOLUME -> log("HTC NE40 volume: $payloadHex")
+            HtcNe40Protocol.CMD_GET_VOLUME -> {
+                val vol = HtcNe40Protocol.parseVolume(frame)
+                log("HTC NE40 volume: $payloadHex (parsed=$vol)")
+                if (vol != null) {
+                    flow.update { cur -> cur.copy(htcNe40 = (cur.htcNe40 ?: HtcNe40Extras()).copy(volume = vol)) }
+                }
+            }
             HtcNe40Protocol.CMD_GET_DEVICE_STATUS -> log("HTC NE40 device status: $payloadHex")
-            HtcNe40Protocol.CMD_GET_WALLPAPER_INFO -> log("HTC NE40 wallpaper info: $payloadHex")
+            HtcNe40Protocol.CMD_GET_WALLPAPER_INFO -> {
+                log("HTC NE40 wallpaper info: $payloadHex")
+                val info = payloadHex.ifBlank { "empty" }
+                flow.update { cur -> cur.copy(htcNe40 = (cur.htcNe40 ?: HtcNe40Extras()).copy(wallpaperInfo = info)) }
+            }
             else -> log("HTC NE40 frame cmd=0x${frame.command.toByte().hex2()} dir=0x${frame.direction.toByte().hex2()} payload=$payloadHex")
         }
     }
@@ -218,8 +272,38 @@ class HtcNe40Buds(
 
     override suspend fun ring(left: Boolean, right: Boolean) {
         val active = left || right
+        ringingWanted = active
+        pendingRingStop = !active
         log("HTC NE40 searchDevice ring=$active")
-        runCatching { send(HtcNe40Protocol.searchDevice(active)) }
+
+        if (connection == null) {
+            log("HTC NE40 searchDevice deferred: BLE not connected (pendingRingStop=$pendingRingStop)")
+            wake.trySend(Unit)
+            return
+        }
+
+        val frame = HtcNe40Protocol.searchDevice(active)
+        val attempts = if (active) 1 else 3
+        var sent = false
+        for (attempt in 1..attempts) {
+            val result = runCatching { send(frame) }
+            if (result.isSuccess) {
+                sent = true
+                if (active) break
+                // For stop commands, wait briefly and send a confirming stop if still not acked.
+                if (attempt < attempts) {
+                    delay(150)
+                    if (!pendingRingStop || ringingWanted) break
+                }
+            } else {
+                log("HTC NE40 searchDevice attempt $attempt/$attempts failed: ${result.exceptionOrNull()?.message}")
+                if (attempt < attempts) delay(150)
+            }
+        }
+        if (!active && !sent) {
+            pendingRingStop = true
+            wake.trySend(Unit)
+        }
     }
 
     override suspend fun refresh() {
@@ -277,7 +361,49 @@ class HtcNe40Buds(
                 }
                 log("HTC NE40 set touch ${change.ear} ${change.press} -> ${change.action}")
                 runCatching { send(HtcNe40Protocol.setKeySetting(change.ear, change.press, change.action)) }
-                    .onFailure { log("HTC NE40 set touch failed: ${it.message}") }
+                    .onFailure {
+                        log("HTC NE40 set touch failed: ${it.message}")
+                        // Revert UI back to the hardware's saved key mapping.
+                        runCatching { send(HtcNe40Protocol.getKeySetting()) }
+                    }
+            }
+            is Change.HtcNe40Name -> {
+                val trimmed = change.name.trim()
+                if (trimmed.isEmpty()) return
+                flow.update { cur -> cur.copy(name = trimmed) }
+                log("HTC NE40 rename -> $trimmed")
+                runCatching { setDeviceName(trimmed) }
+                    .onFailure { log("HTC NE40 rename failed: ${it.message}") }
+            }
+            is Change.HtcNe40Volume -> {
+                val level = change.level.coerceIn(0, 100)
+                flow.update { cur -> cur.copy(htcNe40 = (cur.htcNe40 ?: HtcNe40Extras()).copy(volume = level)) }
+                log("HTC NE40 set volume -> $level")
+                runCatching {
+                    setDeviceVolume(level)
+                    delay(120)
+                    send(HtcNe40Protocol.getVolume())
+                }.onFailure { log("HTC NE40 set volume failed: ${it.message}") }
+            }
+            is Change.HtcNe40SleepMusic -> {
+                flow.update { cur -> cur.copy(htcNe40 = (cur.htcNe40 ?: HtcNe40Extras()).copy(sleepMusic = change.on)) }
+                log("HTC NE40 sleep music -> ${change.on}")
+                runCatching {
+                    send(if (change.on) HtcNe40Protocol.enterSleepMusic() else HtcNe40Protocol.exitSleepMusic())
+                }.onFailure { log("HTC NE40 sleep music failed: ${it.message}") }
+            }
+            Change.HtcNe40FactoryReset -> {
+                log("HTC NE40 factory reset requested")
+                runCatching { factoryReset() }
+                    .onFailure { log("HTC NE40 factory reset failed: ${it.message}") }
+            }
+            Change.HtcNe40RefreshExtras -> {
+                log("HTC NE40 refreshing extras")
+                runCatching {
+                    send(HtcNe40Protocol.getVolume())
+                    delay(80)
+                    send(HtcNe40Protocol.getWallPaperInfo())
+                }.onFailure { log("HTC NE40 refresh extras failed: ${it.message}") }
             }
             else -> {}
         }

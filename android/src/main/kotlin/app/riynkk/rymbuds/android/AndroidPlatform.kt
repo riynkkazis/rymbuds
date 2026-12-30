@@ -65,7 +65,7 @@ class AndroidPlatform(
             Family.HtcNe40 -> HtcNe40Buds(
                 device.name,
                 scope,
-                { bleGatt(bt, HtcNe40Protocol.SERVICE_UUID, HtcNe40Protocol.WRITE_UUID, HtcNe40Protocol.NOTIFY_UUID) },
+                { bleGatt(bt, HtcNe40Protocol.SERVICE_UUID, HtcNe40Protocol.WRITE_UUID, HtcNe40Protocol.NOTIFY_UUID) { note(it) } },
                 { bt.connectedNow() to bt.batteryNow() },
                 { note(it) },
             ).also { it.start() }
@@ -347,35 +347,40 @@ class AndroidPlatform(
         serviceUuid: String,
         writeUuid: String,
         notifyUuid: String,
+        log: (String) -> Unit = {},
     ): Connection {
         val ready = java.util.concurrent.CountDownLatch(1)
         val queue = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
         val closed = java.util.concurrent.atomic.AtomicBoolean(false)
-        var error: String? = null
-        var gattRef: android.bluetooth.BluetoothGatt? = null
-        var writeChar: android.bluetooth.BluetoothGattCharacteristic? = null
+        @Volatile var stage = "connectGatt"
+        @Volatile var error: String? = null
+        @Volatile var gattRef: android.bluetooth.BluetoothGatt? = null
+        @Volatile var writeChar: android.bluetooth.BluetoothGattCharacteristic? = null
 
         val callback = object : android.bluetooth.BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: android.bluetooth.BluetoothGatt, status: Int, newState: Int) {
+                log("BLE state: status=$status newState=$newState addr=${gatt.device.address}")
                 if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED && status == android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
-                    if (!gatt.requestMtu(247)) {
-                        gatt.discoverServices()
+                    stage = "discoverServices"
+                    val started = gatt.discoverServices()
+                    log("BLE discoverServices started=$started")
+                    if (!started) {
+                        error = "BLE discoverServices() returned false"
+                        ready.countDown()
                     }
                 } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
                     closed.set(true)
                     if (ready.count > 0) {
-                        error = "BLE disconnected (status=$status)"
+                        error = "BLE disconnected at $stage (status=$status)"
                         ready.countDown()
                     }
                     queue.offer(ByteArray(0))
                 }
             }
 
-            override fun onMtuChanged(gatt: android.bluetooth.BluetoothGatt, mtu: Int, status: Int) {
-                gatt.discoverServices()
-            }
-
             override fun onServicesDiscovered(gatt: android.bluetooth.BluetoothGatt, status: Int) {
+                val found = gatt.services.joinToString { it.uuid.toString().substring(4, 8) }
+                log("BLE services discovered: status=$status [$found]")
                 if (status != android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
                     error = "BLE service discovery failed (status=$status)"
                     ready.countDown()
@@ -385,7 +390,7 @@ class AndroidPlatform(
                 val wc = svc?.getCharacteristic(UUID.fromString(writeUuid))
                 val nc = svc?.getCharacteristic(UUID.fromString(notifyUuid))
                 if (svc == null || wc == null || nc == null) {
-                    error = "BLE service $serviceUuid or characteristics missing"
+                    error = "BLE service $serviceUuid missing (found: $found)"
                     ready.countDown()
                     return
                 }
@@ -393,20 +398,28 @@ class AndroidPlatform(
                 gatt.setCharacteristicNotification(nc, true)
                 val cccd = nc.getDescriptor(UUID.fromString(HtcNe40Protocol.CCCD_UUID))
                 if (cccd != null) {
-                    if (android.os.Build.VERSION.SDK_INT >= 33) {
-                        gatt.writeDescriptor(cccd, android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                    stage = "writeDescriptor(CCCD)"
+                    val ok = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        gatt.writeDescriptor(cccd, android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == android.bluetooth.BluetoothStatusCodes.SUCCESS
                     } else {
                         @Suppress("DEPRECATION")
                         cccd.value = android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                         @Suppress("DEPRECATION")
                         gatt.writeDescriptor(cccd)
                     }
+                    log("BLE CCCD write started=$ok")
+                    if (!ok) {
+                        error = "BLE CCCD write failed to start"
+                        ready.countDown()
+                    }
                 } else {
+                    log("BLE no CCCD descriptor; proceeding")
                     ready.countDown()
                 }
             }
 
             override fun onDescriptorWrite(gatt: android.bluetooth.BluetoothGatt, descriptor: android.bluetooth.BluetoothGattDescriptor, status: Int) {
+                log("BLE CCCD write done: status=$status")
                 if (status != android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
                     error = "BLE notification subscribe failed (status=$status)"
                 }
@@ -428,13 +441,14 @@ class AndroidPlatform(
             }
         }
 
+        log("BLE connectGatt addr=${bt.address} name=${bt.name}")
         gattRef = bt.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw LinkException("Couldn't open BLE GATT to ${bt.address}", busy = false)
 
-        val ok = ready.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        val ok = ready.await(15, java.util.concurrent.TimeUnit.SECONDS)
         if (!ok || error != null) {
             runCatching { gattRef?.disconnect(); gattRef?.close() }
-            throw LinkException(error ?: "BLE GATT handshake timed out", busy = false)
+            throw LinkException(error ?: "BLE GATT handshake timed out at stage=$stage", busy = false)
         }
 
         return object : Connection {

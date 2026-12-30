@@ -300,6 +300,10 @@ class HtcBleManager(
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            if (gatt !== this@HtcBleManager.gatt) {
+                log("Abaikan hasil discovery dari koneksi GATT lama.")
+                return
+            }
             log("onServicesDiscovered: status=$status count=${gatt.services.size}")
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 _state.update { it.copy(status = "Gagal discoverServices ($status)") }
@@ -392,7 +396,14 @@ class HtcBleManager(
                 )
             }
 
-            gatt.setCharacteristicNotification(chosenNotify, true)
+            val localNotifyEnabled = gatt.setCharacteristicNotification(chosenNotify, true)
+            log("Local notification enable (${shortUuid(chosenNotify.uuid)})=$localNotifyEnabled")
+            if (!localNotifyEnabled) {
+                log("Gagal mengaktifkan notifikasi lokal; koneksi tidak ditandai siap.")
+                _state.update { it.copy(connected = false, status = "Gagal mengaktifkan notifikasi BLE") }
+                return
+            }
+
             val cccd = chosenNotify.getDescriptor(UUID.fromString(HtcProtocol.CCCD_UUID))
             if (cccd != null) {
                 val enableVal = if ((chosenNotify.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0) {
@@ -408,17 +419,37 @@ class HtcBleManager(
                     @Suppress("DEPRECATION")
                     gatt.writeDescriptor(cccd)
                 }
-                log("Subscribe CCCD (${shortUuid(chosenNotify.uuid)}) started=$ok")
-                if (!ok) markReadyAndQuery()
+                log("Subscribe CCCD (${shortUuid(chosenNotify.uuid)}) started=$ok value=${enableVal.joinToString(" ") { "%02X".format(it) }}")
+                if (!ok) {
+                    log("Android menolak antrean CCCD; tidak mengirim query protokol.")
+                    _state.update { it.copy(connected = false, status = "Gagal mengaktifkan CCCD BLE") }
+                }
             } else {
-                log("Tidak ada CCCD descriptor; langsung tandai siap.")
-                markReadyAndQuery()
+                log("Tidak ada CCCD descriptor pada notify characteristic; tidak dapat memastikan subscription.")
+                _state.update { it.copy(connected = false, status = "Descriptor CCCD tidak ditemukan") }
             }
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-            log("CCCD write done: status=$status")
-            markReadyAndQuery()
+            if (gatt !== this@HtcBleManager.gatt) {
+                log("Abaikan callback CCCD dari koneksi GATT lama.")
+                return
+            }
+            if (descriptor.uuid != UUID.fromString(HtcProtocol.CCCD_UUID) ||
+                descriptor.characteristic.uuid != UUID.fromString(HtcProtocol.TWS_LX_NOTIFY_UUID) &&
+                descriptor.characteristic.uuid != UUID.fromString(HtcProtocol.NOTIFY_UUID)
+            ) {
+                log("Abaikan callback descriptor non-CCCD/notify: ${descriptor.uuid}")
+                return
+            }
+            log("CCCD write done: status=$status characteristic=${shortUuid(descriptor.characteristic.uuid)}")
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                log("Subscription BLE aktif; mulai query read-only.")
+                markReadyAndQuery()
+            } else {
+                log("Subscription CCCD gagal (status=$status); query dihentikan.")
+                _state.update { it.copy(connected = false, status = "Subscription notifikasi gagal ($status)") }
+            }
         }
 
         override fun onCharacteristicWrite(
@@ -432,7 +463,16 @@ class HtcBleManager(
 
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+            if (gatt !== this@HtcBleManager.gatt) {
+                log("Abaikan notifikasi dari koneksi GATT lama.")
+                return
+            }
+            if (characteristic.uuid != notifyChar?.uuid) {
+                log("Abaikan notifikasi characteristic tak terpilih: ${shortUuid(characteristic.uuid)}")
+                return
+            }
             val value = characteristic.value ?: return
+            log("NOTIFY callback: ${shortUuid(characteristic.uuid)} len=${value.size}")
             handleIncoming(value)
         }
 
@@ -441,6 +481,15 @@ class HtcBleManager(
             characteristic: BluetoothGattCharacteristic,
             value: ByteArray,
         ) {
+            if (gatt !== this@HtcBleManager.gatt) {
+                log("Abaikan notifikasi dari koneksi GATT lama.")
+                return
+            }
+            if (characteristic.uuid != notifyChar?.uuid) {
+                log("Abaikan notifikasi characteristic tak terpilih: ${shortUuid(characteristic.uuid)}")
+                return
+            }
+            log("NOTIFY callback: ${shortUuid(characteristic.uuid)} len=${value.size}")
             handleIncoming(value)
         }
     }

@@ -322,7 +322,7 @@ class AndroidPlatform(
                     }
                     val hex = rx.joinToString(" ") { it.hex2() }
                     val ascii = rx.map { b -> val c = b.toInt() and 0xFF; if (c in 32..126) c.toChar() else '.' }.joinToString("")
-                    note("GT2s SPP [$tag] RX (${rx.size}B): $hex | "$ascii"")
+                    note("GT2s SPP [$tag] RX (${rx.size}B): $hex | \"$ascii\"")
                 }
 
                 note("GT2s SPP probe: RFCOMM connected; running passive + read-only active probes")
@@ -338,10 +338,8 @@ class AndroidPlatform(
                     ),
                     "soundcore-info" to byteArrayOf(0x08, 0xEE.toByte(), 0x00, 0x00, 0x00, 0x01, 0x01, 0x0A, 0x00, 0x02),
                     "bes-aa55-bat" to byteArrayOf(0xAA.toByte(), 0x55, 0x00, 0x01, 0x00),
-                    "at-ping" to "AT
-".encodeToByteArray(),
-                    "at-batt" to "AT+BATT?
-".encodeToByteArray(),
+                    "at-ping" to "AT\r\n".encodeToByteArray(),
+                    "at-batt" to "AT+BATT?\r\n".encodeToByteArray(),
                 )
 
                 for ((tag, payload) in probes) {

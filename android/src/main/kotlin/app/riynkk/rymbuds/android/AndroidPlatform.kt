@@ -351,9 +351,9 @@ class AndroidPlatform(
         val ready = java.util.concurrent.CountDownLatch(1)
         val queue = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
         val closed = java.util.concurrent.atomic.AtomicBoolean(false)
-        @Volatile var error: String? = null
-        @Volatile var gattRef: android.bluetooth.BluetoothGatt? = null
-        @Volatile var writeChar: android.bluetooth.BluetoothGattCharacteristic? = null
+        var error: String? = null
+        var gattRef: android.bluetooth.BluetoothGatt? = null
+        var writeChar: android.bluetooth.BluetoothGattCharacteristic? = null
 
         val callback = object : android.bluetooth.BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: android.bluetooth.BluetoothGatt, status: Int, newState: Int) {

@@ -466,10 +466,31 @@ class AndroidPlatform(
         log: (String) -> Unit,
     ): BluetoothDevice {
         val btAdapter = adapter ?: return classicDevice
+        val targetName = classicDevice.name?.trim().orEmpty()
+        val shortToken = targetName.substringAfterLast(' ').takeIf { it.length >= 3 }
+
+        fun matchesName(candidate: String): Boolean {
+            if (candidate.isEmpty()) return false
+            if (targetName.isNotEmpty() && candidate.equals(targetName, ignoreCase = true)) return true
+            if (targetName.isNotEmpty() && candidate.contains(targetName, ignoreCase = true)) return true
+            if (shortToken != null && candidate.contains(shortToken, ignoreCase = true)) return true
+            return false
+        }
+
         bleAddressCache[classicDevice.address]?.let { cached ->
             log("BLE using cached address=$cached for ${classicDevice.address}")
             return runCatching { btAdapter.getRemoteDevice(cached) }.getOrDefault(classicDevice)
         }
+
+        // Check already-connected GATT devices first (a connected earbud may stop advertising).
+        val manager = context.getSystemService(android.content.Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager
+        val gattConnected = runCatching { manager?.getConnectedDevices(android.bluetooth.BluetoothProfile.GATT) }.getOrNull().orEmpty()
+        gattConnected.firstOrNull { matchesName(it.name.orEmpty().trim()) || it.address == classicDevice.address }?.let { dev ->
+            log("BLE reusing connected GATT device: addr=${dev.address} name=${dev.name}")
+            if (dev.address != classicDevice.address) bleAddressCache[classicDevice.address] = dev.address
+            return dev
+        }
+
         val scanner = btAdapter.bluetoothLeScanner ?: run {
             log("BLE scanner unavailable; using classic addr=${classicDevice.address}")
             return classicDevice
@@ -481,25 +502,48 @@ class AndroidPlatform(
             return classicDevice
         }
 
-        val found = java.util.concurrent.atomic.AtomicReference<BluetoothDevice?>(null)
+        val exactMatch = java.util.concurrent.atomic.AtomicReference<BluetoothDevice?>(null)
+        val uuidOnlyMatch = java.util.concurrent.atomic.AtomicReference<BluetoothDevice?>(null)
+        val mfgMatch = java.util.concurrent.atomic.AtomicReference<BluetoothDevice?>(null)
+        val nameOnlyMatch = java.util.concurrent.atomic.AtomicReference<BluetoothDevice?>(null)
         val latch = java.util.concurrent.CountDownLatch(1)
-        val targetName = classicDevice.name?.trim().orEmpty()
+        val totalPackets = java.util.concurrent.atomic.AtomicInteger(0)
+        val namedPackets = java.util.concurrent.atomic.AtomicInteger(0)
+        val loggedSamples = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val advParcel = android.os.ParcelUuid.fromString(advServiceUuid)
+        val svcParcel = android.os.ParcelUuid.fromString(HtcNe40Protocol.SERVICE_UUID)
+        val bluetrumMfgId = 0x0642
 
         val scanCb = object : android.bluetooth.le.ScanCallback() {
             override fun onScanResult(callbackType: Int, result: android.bluetooth.le.ScanResult) {
                 val dev = result.device ?: return
-                val name = (result.scanRecord?.deviceName ?: dev.name).orEmpty().trim()
-                val hasUuid = result.scanRecord?.serviceUuids?.any { it == advParcel } == true
-                val nameMatch = targetName.isNotEmpty() && name.equals(targetName, ignoreCase = true)
+                totalPackets.incrementAndGet()
+                val rec = result.scanRecord
+                val name = (rec?.deviceName ?: dev.name).orEmpty().trim()
+                if (name.isNotEmpty()) namedPackets.incrementAndGet()
+
+                val hasUuid = (rec?.serviceUuids?.any { it == advParcel || it == svcParcel } == true) ||
+                    (rec?.serviceData?.keys?.any { it == advParcel || it == svcParcel } == true)
+                val hasBluetrumMfg = rec?.getManufacturerSpecificData(bluetrumMfgId) != null
+                val nameMatch = matchesName(name)
+
                 if (hasUuid && nameMatch) {
-                    log("BLE scan matched: addr=${dev.address} name=$name rssi=${result.rssi} (0xFDB3+name)")
-                    found.set(dev)
+                    log("BLE scan matched: addr=${dev.address} name=$name rssi=${result.rssi} (UUID+name)")
+                    exactMatch.set(dev)
                     latch.countDown()
-                } else if (nameMatch && found.get() == null) {
-                    log("BLE scan name match: addr=${dev.address} name=$name rssi=${result.rssi}")
-                    found.set(dev)
+                } else if (hasUuid && uuidOnlyMatch.get() == null) {
+                    log("BLE scan UUID match: addr=${dev.address} name='$name' rssi=${result.rssi}")
+                    uuidOnlyMatch.set(dev)
+                } else if (hasBluetrumMfg && mfgMatch.get() == null) {
+                    log("BLE scan Bluetrum 0x0642 match: addr=${dev.address} name='$name' rssi=${result.rssi}")
+                    mfgMatch.set(dev)
+                } else if (nameMatch && nameOnlyMatch.get() == null) {
+                    log("BLE scan name match: addr=${dev.address} name='$name' rssi=${result.rssi}")
+                    nameOnlyMatch.set(dev)
                     latch.countDown()
+                } else if ((name.isNotEmpty() || hasBluetrumMfg) && loggedSamples.size < 6 && loggedSamples.add(dev.address)) {
+                    val uuids = rec?.serviceUuids?.joinToString { it.uuid.toString().substring(4, 8) }.orEmpty()
+                    log("BLE seen: addr=${dev.address} name='$name' rssi=${result.rssi} uuids=[$uuids]")
                 }
             }
 
@@ -524,12 +568,12 @@ class AndroidPlatform(
         } finally {
             runCatching { scanner.stopScan(scanCb) }
         }
-        val match = found.get()
+        val match = exactMatch.get() ?: nameOnlyMatch.get() ?: uuidOnlyMatch.get() ?: mfgMatch.get()
         if (match != null) {
             bleAddressCache[classicDevice.address] = match.address
             return match
         }
-        log("BLE scan found no match; falling back to classic addr=${classicDevice.address}")
+        log("BLE scan found no match (packets=${totalPackets.get()}, named=${namedPackets.get()}); falling back to classic addr=${classicDevice.address}")
         return classicDevice
     }
 
@@ -633,12 +677,13 @@ class AndroidPlatform(
         }
 
         val target = resolveBleDevice(bt, HtcNe40Protocol.ADV_SERVICE_UUID, log)
-        log("BLE connectGatt addr=${target.address} (classic=${bt.address}) name=${bt.name}")
+        log("BLE connectGatt addr=${target.address} (classic=${bt.address}, type=${target.type}) name=${bt.name}")
         val opened = target.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw LinkException("Couldn't open BLE GATT to ${bt.address}", busy = false)
         gattRef.set(opened)
 
-        val ok = ready.await(15, java.util.concurrent.TimeUnit.SECONDS)
+        val timeoutSec = if (target.address == bt.address) 8L else 15L
+        val ok = ready.await(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)
         if (!ok || error.get() != null) {
             runCatching { gattRef.get()?.disconnect(); gattRef.get()?.close() }
             throw LinkException(error.get() ?: "BLE GATT handshake timed out at stage=${stage.get()}", busy = false)

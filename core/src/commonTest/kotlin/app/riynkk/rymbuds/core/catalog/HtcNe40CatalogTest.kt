@@ -10,7 +10,7 @@ class HtcNe40CatalogTest {
         for (name in listOf("HTC NE40", "htc ne40", " HTC-NE40 ", "HTC_NE40")) {
             val model = Catalog.model(Device(name, "00:11:22:33:44:55", connected = true))
             assertEquals(Family.HtcNe40, model.family, "Unexpected family for '$name'")
-            assertEquals(Support.Battery, model.support, "Verified BLE battery protocol should report Battery support")
+            assertEquals(Support.Full, model.support, "Verified BLE 0xDF97 protocol supports Full control")
         }
     }
 

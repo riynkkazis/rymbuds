@@ -6,7 +6,9 @@ import app.riynkk.rymbuds.core.model.Battery
 import app.riynkk.rymbuds.core.model.Buds
 import app.riynkk.rymbuds.core.model.BudsState
 import app.riynkk.rymbuds.core.model.Change
+import app.riynkk.rymbuds.core.model.Equalizer
 import app.riynkk.rymbuds.core.model.Link
+import app.riynkk.rymbuds.core.model.TouchControls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,14 +29,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * HTC NE40 BLE GATT driver targeting service 0xDF97 (write 0xDF98, notify 0xDF99).
  *
- * Replaces the earlier unverified JieLi RCSP RFCOMM/SPP probe: physical HTC NE40
- * hardware identifies as Bluetrum (0x0642) advertising 0xFDB3 and speaks the 0x88 0x88
- * framed BLE protocol documented in [HtcNe40Protocol].
- *
- * Live battery (L/R/Case) is decoded directly from CMD 0x01 notifications. Other raw
- * command frames (EQ, ANC, touch keys, volume, device name, search, factory reset,
- * wallpaper info) are exposed via helper methods and logged so payloads can be
- * verified safely before surfacing unconfirmed controls in the UI.
+ * Exposes live L/R/Case battery, EQ presets, Left/Right touch gestures (single/double/triple),
+ * and device ring/search control over the verified 0x88 0x88 BLE protocol.
  */
 class HtcNe40Buds(
     private val name: String,
@@ -43,7 +39,7 @@ class HtcNe40Buds(
     private val look: suspend () -> Pair<Boolean, Int?>,
     private val log: (String) -> Unit = {},
 ) : Buds {
-    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting))
+    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting, canRing = true))
     override val state: StateFlow<BudsState> = flow
 
     private val sending = Mutex()
@@ -79,7 +75,7 @@ class HtcNe40Buds(
         val link = withContext(Dispatchers.IO) { open() }
         connection = link
         log("HTC NE40 BLE connected on service 0xDF97")
-        flow.update { it.copy(link = Link.Connected) }
+        flow.update { it.copy(link = Link.Connected, canRing = true) }
 
         val reader = HtcNe40Protocol.FrameReader()
         val readJob = scope.launch(Dispatchers.IO) {
@@ -96,7 +92,6 @@ class HtcNe40Buds(
         }
 
         try {
-            // Query initial live telemetry (verified read-only commands)
             requestInitialState()
             val pollJob = scope.launch {
                 while (isActive) {
@@ -147,14 +142,46 @@ class HtcNe40Buds(
                             case = battery.case?.let { Battery(it) } ?: cur.case,
                         )
                     }
-                } else {
-                    log("HTC NE40 battery frame unexpected payload: $payloadHex")
                 }
             }
-            HtcNe40Protocol.CMD_GET_EQ -> log("HTC NE40 EQ response: $payloadHex")
+            HtcNe40Protocol.CMD_GET_EQ -> {
+                log("HTC NE40 EQ response: $payloadHex")
+                val presetId = HtcNe40Protocol.parseEqPreset(frame)
+                if (presetId != null) {
+                    val preset = HtcNe40Protocol.EQ_PRESETS.firstOrNull { it.id == presetId }
+                        ?: HtcNe40Protocol.EQ_PRESETS.first()
+                    flow.update { cur ->
+                        cur.copy(
+                            equalizer = Equalizer(
+                                presetId = presetId,
+                                presets = HtcNe40Protocol.EQ_PRESETS,
+                                frequencies = HtcNe40Protocol.EQ_FREQUENCIES,
+                                left = preset.gains,
+                                custom = false,
+                            ),
+                        )
+                    }
+                }
+            }
+            HtcNe40Protocol.CMD_GET_KEY_SETTING -> {
+                log("HTC NE40 key settings: $payloadHex")
+                val actions = HtcNe40Protocol.parseKeySettings(frame)
+                if (actions != null) {
+                    flow.update { cur ->
+                        cur.copy(
+                            controls = TouchControls(
+                                actions = actions,
+                                available = HtcNe40Protocol.AVAILABLE_TOUCH_ACTIONS,
+                            ),
+                        )
+                    }
+                }
+            }
+            HtcNe40Protocol.CMD_SET_EQ -> log("HTC NE40 EQ set ack: $payloadHex")
+            HtcNe40Protocol.CMD_SET_KEY_SETTING -> log("HTC NE40 key set ack: $payloadHex")
+            HtcNe40Protocol.CMD_SEARCH_DEVICE -> log("HTC NE40 search ack: $payloadHex")
             HtcNe40Protocol.CMD_IS_SUPPORT_ANC -> log("HTC NE40 ANC support: $payloadHex")
             HtcNe40Protocol.CMD_GET_ANC -> log("HTC NE40 ANC state: $payloadHex")
-            HtcNe40Protocol.CMD_GET_KEY_SETTING -> log("HTC NE40 key settings: $payloadHex")
             HtcNe40Protocol.CMD_GET_VOLUME -> log("HTC NE40 volume: $payloadHex")
             HtcNe40Protocol.CMD_GET_DEVICE_STATUS -> log("HTC NE40 device status: $payloadHex")
             HtcNe40Protocol.CMD_GET_WALLPAPER_INFO -> log("HTC NE40 wallpaper info: $payloadHex")
@@ -185,15 +212,17 @@ class HtcNe40Buds(
 
     suspend fun setDeviceName(newName: String) = send(HtcNe40Protocol.updateDeviceName(newName))
     suspend fun setDeviceVolume(volume: Int) = send(HtcNe40Protocol.setVolume(volume))
-    suspend fun sendRawEq(payload: ByteArray) = send(HtcNe40Protocol.setEq(payload))
-    suspend fun sendRawAnc(payload: ByteArray) = send(HtcNe40Protocol.setAnc(payload))
-    suspend fun sendRawKeySetting(payload: ByteArray) = send(HtcNe40Protocol.setKeySetting(payload))
-    suspend fun sendRawSearch(payload: ByteArray) = send(HtcNe40Protocol.searchDevice(payload))
     suspend fun factoryReset() = send(HtcNe40Protocol.resetFactory())
+
+    override suspend fun ring(left: Boolean, right: Boolean) {
+        val active = left || right
+        log("HTC NE40 searchDevice ring=$active")
+        runCatching { send(HtcNe40Protocol.searchDevice(active)) }
+    }
 
     override suspend fun refresh() {
         if (connection != null) {
-            runCatching { send(HtcNe40Protocol.getBattery()) }
+            runCatching { requestInitialState() }
                 .onFailure { updateFromSystem() }
         } else {
             updateFromSystem()
@@ -202,7 +231,29 @@ class HtcNe40Buds(
     }
 
     override suspend fun apply(change: Change) {
-        // EQ / ANC / touch payload enums are not yet confirmed on-device.
+        when (change) {
+            is Change.Preset -> {
+                val preset = HtcNe40Protocol.EQ_PRESETS.firstOrNull { it.id == change.id } ?: return
+                flow.update { cur ->
+                    cur.copy(
+                        equalizer = cur.equalizer?.copy(presetId = change.id, left = preset.gains, right = preset.gains),
+                    )
+                }
+                log("HTC NE40 set EQ preset=${change.id} (${preset.name})")
+                runCatching { send(HtcNe40Protocol.setEqPreset(change.id)) }
+                    .onFailure { log("HTC NE40 set EQ failed: ${it.message}") }
+            }
+            is Change.Touch -> {
+                flow.update { cur ->
+                    val current = cur.controls ?: return@update cur
+                    cur.copy(controls = current.copy(actions = current.actions + ((change.ear to change.press) to change.action)))
+                }
+                log("HTC NE40 set touch ${change.ear} ${change.press} -> ${change.action}")
+                runCatching { send(HtcNe40Protocol.setKeySetting(change.ear, change.press, change.action)) }
+                    .onFailure { log("HTC NE40 set touch failed: ${it.message}") }
+            }
+            else -> {}
+        }
     }
 
     override fun watch(on: Boolean) {

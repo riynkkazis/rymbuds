@@ -68,9 +68,9 @@ object Catalog {
 
     fun model(device: Device): Model = when {
         device.name.contains("Liberty 4 NC", ignoreCase = true) -> LIBERTY_4_NC
-        // HTC NE40 (Bluetrum 0x0642 / BLE service 0xDF97): live L/R/Case battery and read-only status queries verified.
+        // HTC NE40 (Bluetrum 0x0642 / BLE service 0xDF97): live L/R/Case battery, EQ, touch gestures, and ring verified.
         HTC_NE40_NAMES.any { it.matches(device.name.trim()) } ->
-            Model(device.name, Support.Battery, GENERIC_PAIRING, Family.HtcNe40)
+            Model(device.name, Support.Full, GENERIC_PAIRING, Family.HtcNe40)
         // Every other Soundcore model OpenSCQ30 knows, by the name it gives.
         SoundcoreModels.find(device.name) != null -> {
             val found = SoundcoreModels.find(device.name)!!

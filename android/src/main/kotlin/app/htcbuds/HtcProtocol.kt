@@ -13,6 +13,11 @@ object HtcProtocol {
     const val WRITE_UUID = "0000df98-0000-1000-8000-00805f9b34fb"
     const val NOTIFY_UUID = "0000df99-0000-1000-8000-00805f9b34fb"
     const val ADV_SERVICE_UUID = "0000fdb3-0000-1000-8000-00805f9b34fb"
+
+    // AuraIntelli Ai01BleUuids TWS-LX profile: FDB3 service, FF17 write, FF18 notify.
+    const val TWS_LX_WRITE_UUID = "0000ff17-0000-1000-8000-00805f9b34fb"
+    const val TWS_LX_NOTIFY_UUID = "0000ff18-0000-1000-8000-00805f9b34fb"
+
     const val CCCD_UUID = "00002902-0000-1000-8000-00805f9b34fb"
     const val BLUETRUM_MFG_ID = 0x0642
 

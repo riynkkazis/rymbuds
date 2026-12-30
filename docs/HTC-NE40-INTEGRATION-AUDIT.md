@@ -2,7 +2,7 @@
 
 ## Status
 
-**Not yet protocol-verified.** Rymbuds must not classify the HTC NE40 as a JieLi device solely because the supplied companion APK contains JieLi-related classes or native libraries. Those components may be shared, unused, or intended for another product family.
+**Partially integrated; vendor protocol not yet verified.** Rymbuds now has a dedicated `HtcNe40Buds` integration boundary and an exact Bluetooth-name matcher. It currently exposes only Android's standard connection and overall battery observations. It does not control the case display or vendor-specific settings. Rymbuds must not classify the HTC NE40 as a JieLi device solely because the supplied companion APK contains JieLi-related classes or native libraries. Those components may be shared, unused, or intended for another product family.
 
 ## Existing Rymbuds integration points
 
@@ -22,7 +22,7 @@
 
 ## Implementation plan
 
-Create an isolated `HtcNe40Buds` driver behind a dedicated protocol interface once the transport and command format are verified. Keep discovery, connection lifecycle, command framing, parsing, and feature capabilities separated. Add a precise HTC NE40 catalog matcher only after the device identity is confirmed.
+Extend the existing isolated `HtcNe40Buds` driver with a dedicated protocol implementation once the transport and command format are verified. Keep discovery, connection lifecycle, command framing, parsing, and feature capabilities separated. Add a precise HTC NE40 catalog matcher only after the device identity is confirmed.
 
 Do not reuse the JieLi driver as a guess and do not copy proprietary DEX or native libraries from the companion APK into Rymbuds. Implement the protocol independently from observed behavior and documented interfaces.
 

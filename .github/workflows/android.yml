@@ -6,18 +6,31 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: APK build type
+        required: true
+        type: choice
+        default: debug
+        options:
+          - debug
+          - release
+          - all
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-${{ github.workflow }}-${{ github.ref }}-${{ inputs.build_type || 'debug' }}
+  cancel-in-progress: false
 
 jobs:
   assemble:
-    name: Build HTC Buds APK
+    name: Build Rymbuds APKs
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -31,13 +44,49 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Prepare release signing keystore
+        if: ${{ env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'all' }}
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$RELEASE_KEYSTORE_BASE64" ]]; then
+            echo "::error::Missing KEYSTORE_BASE64 Actions secret."
+            exit 1
+          fi
+          mkdir -p android/keystore
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > android/keystore/release.keystore
+          test -s android/keystore/release.keystore
+
       - name: Build debug APK
+        if: ${{ env.BUILD_TYPE == 'debug' || env.BUILD_TYPE == 'all' }}
         run: ./gradlew :android:assembleDebug --stacktrace --no-daemon
 
-      - name: Upload debug APK
+      - name: Build signed release APK
+        if: ${{ env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'all' }}
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :android:assembleRelease --stacktrace --no-daemon
+
+      - name: Verify release APK signature
+        if: ${{ env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find android/build/outputs/apk/release -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose "$APK"
+
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: htc-buds-debug-apk
-          path: android/build/outputs/apk/debug/*.apk
+          name: rymbuds-apks-${{ github.run_number }}
+          path: |
+            android/build/outputs/apk/debug/*.apk
+            android/build/outputs/apk/release/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

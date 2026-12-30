@@ -321,20 +321,43 @@ class HtcBleManager(
             val df98 = df97?.getCharacteristic(UUID.fromString(HtcProtocol.WRITE_UUID))
             val df99 = df97?.getCharacteristic(UUID.fromString(HtcProtocol.NOTIFY_UUID))
 
+            // AuraIntelli's Ai01BleUuids has a second, explicit TWS-LX profile:
+            // service FDB3, write FF17, notification FF18. Do not select the
+            // first writable characteristic: on HTC NE40 that would select FF16.
+            val fdb3 = gatt.getService(UUID.fromString(HtcProtocol.ADV_SERVICE_UUID))
+            val ff17 = fdb3?.getCharacteristic(UUID.fromString(HtcProtocol.TWS_LX_WRITE_UUID))
+            val ff18 = fdb3?.getCharacteristic(UUID.fromString(HtcProtocol.TWS_LX_NOTIFY_UUID))
+
             var chosenSvcUuid = ""
             var chosenWrite: BluetoothGattCharacteristic? = null
             var chosenNotify: BluetoothGattCharacteristic? = null
 
-            if (df97 != null && df98 != null && df99 != null) {
+            if (df97 != null && df98 != null && df99 != null &&
+                (df98.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or
+                    BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0 &&
+                (df99.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or
+                    BluetoothGattCharacteristic.PROPERTY_INDICATE)) != 0
+            ) {
                 chosenSvcUuid = shortUuid(df97.uuid)
                 chosenWrite = df98
                 chosenNotify = df99
-                log("Menggunakan channel resmi 0xDF97 (write 0xDF98, notify 0xDF99)")
+                log("Menggunakan profil AuraIntelli standar: SVC DF97, write DF98, notify DF99")
+            } else if (fdb3 != null && ff17 != null && ff18 != null &&
+                (ff17.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or
+                    BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0 &&
+                (ff18.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or
+                    BluetoothGattCharacteristic.PROPERTY_INDICATE)) != 0
+            ) {
+                chosenSvcUuid = shortUuid(fdb3.uuid)
+                chosenWrite = ff17
+                chosenNotify = ff18
+                log("Menggunakan profil AuraIntelli TWS-LX: SVC FDB3, write FF17, notify FF18 (FF16 diabaikan)")
             } else {
-                // Retry once after clearing stale GATT cache
+                // Retry once after clearing stale GATT cache, then fail closed.
+                // AuraIntelli only declares DF97/DF98/DF99 and FDB3/FF17/FF18.
                 if (!refreshedOnce) {
                     refreshedOnce = true
-                    log("Service 0xDF97 tidak ditemukan; mencoba gatt.refresh() sekali...")
+                    log("Profil GATT AuraIntelli belum lengkap; mencoba gatt.refresh() sekali...")
                     val refreshed = runCatching {
                         gatt.javaClass.getMethod("refresh").invoke(gatt) as? Boolean ?: false
                     }.getOrDefault(false)
@@ -347,37 +370,15 @@ class HtcBleManager(
                         return
                     }
                 }
-
-                // Fallback: look inside 0xFDB3 first, then any non-standard service
-                val candidateServices = buildList {
-                    gatt.getService(UUID.fromString(HtcProtocol.ADV_SERVICE_UUID))?.let { add(it) }
-                    gatt.services.forEach { s ->
-                        val short = shortUuid(s.uuid)
-                        if (short !in setOf("1800", "1801", "180a", "fdb3")) add(s)
-                    }
-                }
-                for (svc in candidateServices) {
-                    val w = svc.characteristics.firstOrNull {
-                        (it.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or
-                            BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0
-                    }
-                    val n = svc.characteristics.firstOrNull {
-                        (it.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or
-                            BluetoothGattCharacteristic.PROPERTY_INDICATE)) != 0
-                    }
-                    if (w != null && n != null) {
-                        chosenSvcUuid = shortUuid(svc.uuid)
-                        chosenWrite = w
-                        chosenNotify = n
-                        log("Fallback otomatis ke SVC $chosenSvcUuid (write=${shortUuid(w.uuid)}, notify=${shortUuid(n.uuid)})")
-                        break
-                    }
-                }
+                val fdb3Chars = fdb3?.characteristics?.joinToString { shortUuid(it.uuid) } ?: "tidak ada"
+                log("Profil BLE resmi tidak cocok. DF97=${df97 != null}; FDB3 chars=[$fdb3Chars]. FF16 tidak digunakan sebagai fallback.")
+                _state.update { it.copy(status = "Profil BLE AuraIntelli tidak cocok (butuh DF97/98/99 atau FDB3/FF17/18)") }
+                return
             }
 
             if (chosenWrite == null || chosenNotify == null) {
-                log("Tidak ada characteristic WRITE+NOTIFY yang cocok ditemukan!")
-                _state.update { it.copy(status = "Characteristic WRITE+NOTIFY tidak ada") }
+                log("Tidak ada pasangan characteristic WRITE+NOTIFY resmi yang cocok ditemukan!")
+                _state.update { it.copy(status = "Characteristic BLE resmi tidak ditemukan") }
                 return
             }
 
@@ -546,10 +547,18 @@ class HtcBleManager(
         val c = writeChar ?: return@withLock false
         val completion = CompletableDeferred<Int>()
         pendingWrite = completion
-        val writeType = if ((c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
-            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-        } else {
-            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        val supportsWrite = (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
+        val supportsWriteNoResponse = (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+        val writeType = when {
+            // AuraIntelli calls writeCharacteristic() without overriding its
+            // default type, so FF17 uses WRITE_TYPE_DEFAULT when it supports WRITE.
+            supportsWrite -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            supportsWriteNoResponse -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            else -> {
+                if (pendingWrite === completion) pendingWrite = null
+                log("TX (REJECTED): ${bytes.toHex()} — characteristic tidak memiliki properti WRITE")
+                return@withLock false
+            }
         }
         val started = if (Build.VERSION.SDK_INT >= 33) {
             g.writeCharacteristic(c, bytes, writeType) == BluetoothStatusCodes.SUCCESS

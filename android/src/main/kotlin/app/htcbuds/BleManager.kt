@@ -17,6 +17,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.ParcelUuid
 import app.htcbuds.HtcProtocol.toHex
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -83,6 +85,7 @@ class HtcBleManager(
     private val adapter = btManager?.adapter
     private val frameReader = HtcProtocol.FrameReader()
     private val writeMutex = Mutex()
+    @Volatile private var pendingWrite: CompletableDeferred<Int>? = null
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     private var gatt: BluetoothGatt? = null
@@ -286,6 +289,8 @@ class HtcBleManager(
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 writeChar = null
                 notifyChar = null
+                pendingWrite?.completeExceptionally(IllegalStateException("GATT disconnected"))
+                pendingWrite = null
                 _state.update { it.copy(connected = false, status = "Terputus (status=$status)") }
             }
         }
@@ -415,6 +420,15 @@ class HtcBleManager(
             markReadyAndQuery()
         }
 
+        override fun onCharacteristicWrite(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int,
+        ) {
+            if (gatt !== this@HtcBleManager.gatt) return
+            pendingWrite?.complete(status)
+        }
+
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             val value = characteristic.value ?: return
@@ -522,15 +536,22 @@ class HtcBleManager(
         }
     }
 
+    /**
+     * Serialize ATT writes until Android reports onCharacteristicWrite.
+     * A successful writeCharacteristic() return only means the request was
+     * queued by Android; it does not mean the peripheral accepted the write.
+     */
     suspend fun send(bytes: ByteArray): Boolean = writeMutex.withLock {
-        val g = gatt ?: return false
-        val c = writeChar ?: return false
+        val g = gatt ?: return@withLock false
+        val c = writeChar ?: return@withLock false
+        val completion = CompletableDeferred<Int>()
+        pendingWrite = completion
         val writeType = if ((c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         } else {
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         }
-        val ok = if (Build.VERSION.SDK_INT >= 33) {
+        val started = if (Build.VERSION.SDK_INT >= 33) {
             g.writeCharacteristic(c, bytes, writeType) == BluetoothStatusCodes.SUCCESS
         } else {
             @Suppress("DEPRECATION")
@@ -539,8 +560,28 @@ class HtcBleManager(
             @Suppress("DEPRECATION")
             g.writeCharacteristic(c)
         }
-        log("TX (${if (ok) "OK" else "FAIL"}): ${bytes.toHex()}")
-        ok
+        if (!started) {
+            if (pendingWrite === completion) pendingWrite = null
+            log("TX (REJECTED): ${bytes.toHex()} — Android tidak menerima antrean GATT")
+            return@withLock false
+        }
+
+        val status = withTimeoutOrNull(4_000L) { completion.await() }
+        if (pendingWrite === completion) pendingWrite = null
+        when (status) {
+            BluetoothGatt.GATT_SUCCESS -> {
+                log("TX (OK): ${bytes.toHex()} callback=GATT_SUCCESS")
+                true
+            }
+            null -> {
+                log("TX (TIMEOUT): ${bytes.toHex()} — callback onCharacteristicWrite tidak diterima")
+                false
+            }
+            else -> {
+                log("TX (FAIL): ${bytes.toHex()} callbackStatus=$status")
+                false
+            }
+        }
     }
 
     fun sendRawHex(hex: String) {

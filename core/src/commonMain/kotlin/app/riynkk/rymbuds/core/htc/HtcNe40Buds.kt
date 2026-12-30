@@ -8,7 +8,6 @@ import app.riynkk.rymbuds.core.model.BudsState
 import app.riynkk.rymbuds.core.model.Change
 import app.riynkk.rymbuds.core.model.EarPrintState
 import app.riynkk.rymbuds.core.model.Equalizer
-import app.riynkk.rymbuds.core.model.Toggle
 import app.riynkk.rymbuds.core.model.Link
 import app.riynkk.rymbuds.core.model.TouchControls
 import kotlinx.coroutines.CancellationException
@@ -42,7 +41,7 @@ class HtcNe40Buds(
     private val log: (String) -> Unit = {},
     private val onCustomEq: ((List<Double>?) -> Unit)? = null,
 ) : Buds {
-    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting, canRing = true, toggles = mapOf(Toggle.GamingMode to false)))
+    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting, canRing = true))
     override val state: StateFlow<BudsState> = flow
 
     private val sending = Mutex()
@@ -270,10 +269,6 @@ class HtcNe40Buds(
                 val ep = flow.value.earPrint ?: return
                 flow.update { cur -> cur.copy(earPrint = ep.copy(on = change.on)) }
                 if (change.on) onCustomEq?.invoke(ep.left) else onCustomEq?.invoke(null)
-            }
-            is Change.Switch -> {
-                flow.update { cur -> cur.copy(toggles = cur.toggles + (change.toggle to change.on)) }
-                log("HTC NE40 switch ${change.toggle}=${change.on}")
             }
             is Change.Touch -> {
                 flow.update { cur ->

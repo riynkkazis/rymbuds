@@ -295,27 +295,66 @@ class AndroidPlatform(
             }
             try {
                 socket.connect()
-                note("GT2s SPP probe: RFCOMM connected; waiting passively for incoming bytes (up to 1.8s)")
                 val input = socket.inputStream
+                val output = socket.outputStream
                 val buf = ByteArray(256)
-                val deadline = System.currentTimeMillis() + 1800L
-                val collected = mutableListOf<Byte>()
-                while (System.currentTimeMillis() < deadline && collected.size < 128) {
-                    val avail = runCatching { input.available() }.getOrDefault(0)
-                    if (avail > 0) {
-                        val n = runCatching { input.read(buf, 0, minOf(avail, buf.size)) }.getOrDefault(-1)
-                        if (n <= 0) break
-                        for (i in 0 until n) collected.add(buf[i])
-                    } else {
-                        Thread.sleep(80L)
+
+                fun drain(waitMs: Long): ByteArray {
+                    val deadline = System.currentTimeMillis() + waitMs
+                    val out = mutableListOf<Byte>()
+                    while (System.currentTimeMillis() < deadline && out.size < 128) {
+                        val avail = runCatching { input.available() }.getOrDefault(0)
+                        if (avail > 0) {
+                            val n = runCatching { input.read(buf, 0, minOf(avail, buf.size)) }.getOrDefault(-1)
+                            if (n <= 0) break
+                            for (i in 0 until n) out.add(buf[i])
+                        } else {
+                            Thread.sleep(40L)
+                        }
                     }
+                    return out.toByteArray()
                 }
-                if (collected.isNotEmpty()) {
-                    val hex = collected.joinToString(" ") { it.hex2() }
-                    note("GT2s SPP probe RX (${collected.size} bytes): $hex")
-                } else {
-                    note("GT2s SPP probe RX: no unsolicited bytes received")
+
+                fun logRx(tag: String, rx: ByteArray) {
+                    if (rx.isEmpty()) {
+                        note("GT2s SPP [$tag]: no reply")
+                        return
+                    }
+                    val hex = rx.joinToString(" ") { it.hex2() }
+                    val ascii = rx.map { b -> val c = b.toInt() and 0xFF; if (c in 32..126) c.toChar() else '.' }.joinToString("")
+                    note("GT2s SPP [$tag] RX (${rx.size}B): $hex | "$ascii"")
                 }
+
+                note("GT2s SPP probe: RFCOMM connected; running passive + read-only active probes")
+                logRx("passive", drain(800L))
+
+                val probes: List<Pair<String, ByteArray>> = listOf(
+                    "bluetrum-8888-bat" to byteArrayOf(0x88.toByte(), 0x88.toByte(), 0x01, 0x01, 0x00),
+                    "bluetrum-8888-status" to byteArrayOf(0x88.toByte(), 0x88.toByte(), 0x0E, 0x01, 0x00),
+                    "jieli-rcsp-info" to byteArrayOf(
+                        0xFE.toByte(), 0xDC.toByte(), 0xBA.toByte(), 0xC0.toByte(),
+                        0x03, 0x00, 0x03, 0x01,
+                        0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xEF.toByte(),
+                    ),
+                    "soundcore-info" to byteArrayOf(0x08, 0xEE.toByte(), 0x00, 0x00, 0x00, 0x01, 0x01, 0x0A, 0x00, 0x02),
+                    "bes-aa55-bat" to byteArrayOf(0xAA.toByte(), 0x55, 0x00, 0x01, 0x00),
+                    "at-ping" to "AT
+".encodeToByteArray(),
+                    "at-batt" to "AT+BATT?
+".encodeToByteArray(),
+                )
+
+                for ((tag, payload) in probes) {
+                    val txOk = runCatching {
+                        output.write(payload)
+                        output.flush()
+                    }.onFailure { e ->
+                        note("GT2s SPP [$tag] TX failed: ${e.message}")
+                    }.isSuccess
+                    if (!txOk) break
+                    logRx(tag, drain(700L))
+                }
+                note("GT2s SPP probe done")
             } catch (e: IOException) {
                 note("GT2s SPP probe connect/read failed: ${e.message}")
             } finally {
@@ -325,13 +364,21 @@ class AndroidPlatform(
     }
 
     private var phoneEq: android.media.audiofx.Equalizer? = null
+    private var phoneDp: android.media.audiofx.DynamicsProcessing? = null
+    private val phoneEqCutoffs = floatArrayOf(45f, 90f, 180f, 355f, 710f, 1400f, 2800f, 5600f, 11200f, 20000f)
 
     /**
-     * Applies a 10-band custom/EarPrint curve via Android's global audiofx Equalizer
-     * for earbuds (like HTC NE40) whose BLE protocol only exposes fixed hardware presets.
+     * Applies a 10-band custom/EarPrint curve via Android's DynamicsProcessing (API 28+)
+     * with fallback to legacy Equalizer for earbuds (like HTC NE40) whose BLE protocol
+     * only exposes fixed hardware presets.
      */
     private fun applyPhoneEqualizer(gainsDb: List<Double>?) {
         if (gainsDb == null) {
+            runCatching {
+                phoneDp?.enabled = false
+                phoneDp?.release()
+            }
+            phoneDp = null
             runCatching {
                 phoneEq?.enabled = false
                 phoneEq?.release()
@@ -339,6 +386,39 @@ class AndroidPlatform(
             phoneEq = null
             return
         }
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            val dpResult = runCatching {
+                val dp = phoneDp ?: android.media.audiofx.DynamicsProcessing(
+                    0,
+                    0,
+                    android.media.audiofx.DynamicsProcessing.Config.Builder(
+                        android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                        1,
+                        false, 0,
+                        false, 0,
+                        true, phoneEqCutoffs.size,
+                        false,
+                    ).build(),
+                ).also { phoneDp = it }
+
+                for (b in phoneEqCutoffs.indices) {
+                    val srcIdx = if (gainsDb.size == 1) 0 else ((b.toDouble() / maxOf(1, phoneEqCutoffs.size - 1)) * (gainsDb.size - 1)).toInt()
+                    val gain = gainsDb[srcIdx].toFloat().coerceIn(-12f, 12f)
+                    dp.setPostEqBandAllChannelsTo(
+                        b,
+                        android.media.audiofx.DynamicsProcessing.EqBand(true, phoneEqCutoffs[b], gain),
+                    )
+                }
+                dp.enabled = true
+                note("Phone EQ active via DynamicsProcessing (${phoneEqCutoffs.size} bands)")
+            }
+            if (dpResult.isSuccess) return
+            note("Phone DynamicsProcessing unavailable: ${dpResult.exceptionOrNull()?.message}")
+            runCatching { phoneDp?.release() }
+            phoneDp = null
+        }
+
         runCatching {
             val eq = phoneEq ?: android.media.audiofx.Equalizer(0, 0).also { phoneEq = it }
             val bands = eq.numberOfBands.toInt()
@@ -351,6 +431,7 @@ class AndroidPlatform(
                 eq.setBandLevel(b.toShort(), targetMb.toShort())
             }
             eq.enabled = true
+            note("Phone EQ active via Equalizer ($bands bands)")
         }.onFailure { e ->
             note("Phone EQ error: ${e.message}")
         }

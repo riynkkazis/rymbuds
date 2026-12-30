@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- Only to hear how loud the room is before the EarPrint hearing check. Nothing is recorded or kept. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- The low-battery alert and the connect notice, and the battery check every quarter hour that carries on after a
          restart (it also wakes the automations set for a time of day). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

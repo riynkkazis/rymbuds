@@ -675,47 +675,39 @@ class HtcBleManager(
     }
 
     fun setEqPreset(id: Int) {
-        _state.update { it.copy(eqPreset = id) }
         scope.launch { send(HtcProtocol.setEqPreset(id)) }
     }
 
     fun setVolume(vol: Int) {
         val v = vol.coerceIn(0, 100)
-        _state.update { it.copy(volume = v) }
         scope.launch { send(HtcProtocol.setVolume(v)) }
     }
 
     fun setRing(ring: Boolean) {
-        _state.update { it.copy(ringing = ring) }
         scope.launch { send(HtcProtocol.searchDevice(ring)) }
     }
 
     fun setDouyinMode(enabled: Boolean) {
-        _state.update { it.copy(douyinMode = enabled) }
         scope.launch { send(HtcProtocol.setDouyinMode(enabled)) }
     }
 
     fun setSleepMusic(enabled: Boolean) {
-        _state.update { it.copy(sleepMusic = enabled) }
         scope.launch {
             send(if (enabled) HtcProtocol.enterSleepMusic() else HtcProtocol.exitSleepMusic())
         }
     }
 
     fun setAncMode(mode: Int) {
-        _state.update { it.copy(ancMode = mode) }
         scope.launch { send(HtcProtocol.setAncMode(mode)) }
     }
 
     fun setTouchAction(ear: HtcProtocol.Ear, press: HtcProtocol.Press, action: HtcProtocol.TouchAction) {
-        _state.update { it.copy(touchActions = it.touchActions + ((ear to press) to action)) }
         scope.launch { send(HtcProtocol.setKeySetting(ear, press, action)) }
     }
 
     fun renameDevice(newName: String) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return
-        _state.update { it.copy(deviceName = trimmed) }
         scope.launch { send(HtcProtocol.updateDeviceName(trimmed)) }
     }
 

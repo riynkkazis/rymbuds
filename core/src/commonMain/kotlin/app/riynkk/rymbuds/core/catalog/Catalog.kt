@@ -17,7 +17,7 @@ enum class Support {
 }
 
 /** Which protocol a model speaks, for picking its driver. */
-enum class Family { Soundcore, Huawei, Jieli, Samsung, Nothing, Melody, Sony, Basic, None }
+enum class Family { Soundcore, Huawei, Jieli, Samsung, Nothing, Melody, Sony, HtcNe40, Basic, None }
 
 /** What a device looks like, for its picture. */
 enum class Kind { StemBuds, RoundBuds, Headphones, Speaker }
@@ -68,6 +68,9 @@ object Catalog {
 
     fun model(device: Device): Model = when {
         device.name.contains("Liberty 4 NC", ignoreCase = true) -> LIBERTY_4_NC
+        // The NE40 has a dedicated safe driver while its vendor command protocol is being verified.
+        HTC_NE40_NAMES.any { it.matches(device.name.trim()) } ->
+            Model(device.name, Support.Basic, GENERIC_PAIRING, Family.HtcNe40)
         // Every other Soundcore model OpenSCQ30 knows, by the name it gives.
         SoundcoreModels.find(device.name) != null -> {
             val found = SoundcoreModels.find(device.name)!!
@@ -102,6 +105,9 @@ object Catalog {
         "Pick your Galaxy Buds in your Bluetooth settings, then come back here.",
     )
 
+    private val HTC_NE40_NAMES = listOf(
+        Regex("^HTC[ _-]*NE40$", RegexOption.IGNORE_CASE),
+    )
     private val JIELI_NAMES = listOf(Regex("^Ultima ", RegexOption.IGNORE_CASE))
 
     /** Nothing and CMF earbuds and headphones; older Nothing ones call themselves just "Ear (2)" or "ear (1)". */

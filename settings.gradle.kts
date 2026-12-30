@@ -14,9 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "rymbuds"
+rootProject.name = "htc-buds"
 
-include(":core")
-include(":ui")
-include(":desktop")
 include(":android")

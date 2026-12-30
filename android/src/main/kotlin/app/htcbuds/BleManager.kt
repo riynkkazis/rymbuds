@@ -574,7 +574,14 @@ class HtcBleManager(
                 true
             }
             null -> {
-                log("TX (TIMEOUT): ${bytes.toHex()} — callback onCharacteristicWrite tidak diterima")
+                log("TX (TIMEOUT): ${bytes.toHex()} — callback onCharacteristicWrite tidak diterima; koneksi GATT ditutup agar callback terlambat tidak salah mengonfirmasi transaksi berikutnya")
+                if (gatt === g) {
+                    writeChar = null
+                    notifyChar = null
+                    gatt = null
+                    _state.update { it.copy(connected = false, status = "GATT timeout; sambungkan ulang perangkat") }
+                    runCatching { g.disconnect(); g.close() }
+                }
                 false
             }
             else -> {

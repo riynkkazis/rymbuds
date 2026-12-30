@@ -289,7 +289,7 @@ class HtcBleManager(
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 writeChar = null
                 notifyChar = null
-                pendingWrite?.completeExceptionally(IllegalStateException("GATT disconnected"))
+                pendingWrite?.complete(BluetoothGatt.GATT_FAILURE)
                 pendingWrite = null
                 _state.update { it.copy(connected = false, status = "Terputus (status=$status)") }
             }

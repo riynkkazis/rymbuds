@@ -66,9 +66,9 @@ jobs:
       - name: Build signed release APK
         if: ${{ env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'all' }}
         env:
-          STORE_PASSWORD: ${{ secrets.RYM_STORE_PASS }}
-          KEY_ALIAS: ${{ secrets.RYM_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.RYM_KEY_PASS }}
+          RYM_STORE_PASS: ${{ secrets.RYM_STORE_PASS }}
+          RYM_KEY_ALIAS: ${{ secrets.RYM_KEY_ALIAS }}
+          RYM_KEY_PASS: ${{ secrets.RYM_KEY_PASS }}
         run: ./gradlew :android:assembleRelease --stacktrace --no-daemon
 
       - name: Verify release APK signature

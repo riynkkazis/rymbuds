@@ -3,6 +3,7 @@ package app.riynkk.rymbuds.core.htc
 import app.riynkk.rymbuds.core.BasicBuds
 import app.riynkk.rymbuds.core.TryingBuds
 import app.riynkk.rymbuds.core.jieli.JieliBuds
+import app.riynkk.rymbuds.core.jieli.NotJieli
 import app.riynkk.rymbuds.core.link.Connection
 import app.riynkk.rymbuds.core.model.Buds
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +26,16 @@ class HtcNe40Buds(
     private val driver = TryingBuds(
         scope = scope,
         tryFirst = { verdict ->
-            JieliBuds(name, scope, open, log, verdict).also { it.start() }
+            JieliBuds(
+                name, scope,
+                open = {
+                    try { open() } catch (e: Exception) {
+                        throw NotJieli("NE40 control channel unavailable: ${e.message}")
+                    }
+                },
+                log = log,
+                verdict = verdict,
+            ).also { it.start() }
         },
         fallback = {
             BasicBuds(name, scope, look).also { it.start() }

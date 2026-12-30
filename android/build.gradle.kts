@@ -6,7 +6,7 @@ plugins {
 }
 
 val releaseKeystoreFile = layout.projectDirectory.file("keystore/release.keystore").asFile
-val releaseStorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull
+val releaseStorePassword = providers.environmentVariable("STORE_PASSWORD").orNull
 val releaseKeyAlias = providers.environmentVariable("KEY_ALIAS").orNull
 val releaseKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull
 
@@ -50,7 +50,7 @@ tasks.configureEach {
         doFirst {
             val missing = buildList {
                 if (!releaseKeystoreFile.isFile) add("KEYSTORE_BASE64 (keystore file not decoded)")
-                if (releaseStorePassword.isNullOrBlank()) add("KEYSTORE_PASSWORD")
+                if (releaseStorePassword.isNullOrBlank()) add("STORE_PASSWORD")
                 if (releaseKeyAlias.isNullOrBlank()) add("KEY_ALIAS")
                 if (releaseKeyPassword.isNullOrBlank()) add("KEY_PASSWORD")
             }

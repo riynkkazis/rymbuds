@@ -38,3 +38,25 @@ Do not reuse the JieLi driver as a guess and do not copy proprietary DEX or nati
 ## Current limitation
 
 The available evidence is insufficient to implement a reliable NE40 command driver. The next required artifact is a BLE/GATT and command trace from the HTC companion app, or a protocol specification. Until then, this document records the safe integration boundary and audit plan; it does not claim the driver is implemented.
+
+## APK inspection evidence (30 December 2026)
+
+The three supplied APK splits were re-opened and inspected as ZIP/Dex/native-library contents. SHA-256 fingerprints:
+
+- `base.apk`: `829c5d59a266e36ad73024ad44a008f995f9b0f60e06c93695ae32458cdead4a`
+- `split_config.arm64_v8a.apk`: `600dfe94f08235145555507c00582822ac8a9c09dc989f2d684778156cd4ccd0`
+- `split_config.xxhdpi.apk`: `c908cb8d4ba5e8ca17b354ede9f777b7bf4129a5e794366bb830091d875627ea`
+
+Confirmed inside the companion APK:
+
+- JieLi SDK classes and native libraries, including `libjl_bluetooth.so`, `libjl_eq.so`, `libjl_enc.so`, `libjl_opus.so`, and `libjl_speex.so`.
+- JieLi charging-case API classes: `ChargingCaseCmdHelper` and `ChargingCaseInfo`.
+- JieLi advertising-data constants including `ADV_TYPE_BATTERY_QUANTITY` and `ADV_TYPE_LED_SETTINGS`.
+- Generic headset configuration assets `manifest_headset_json.txt`, `ac693x_headset_json.txt` (AC6931), and `ac697x_headset_json.txt` (AC6971). The generic headset manifest describes TWS plus a charging bin and configurable LED effects.
+- Candidate JieLi Bluetooth UUIDs embedded in the app include `0000ae00-0000-1000-8000-00805f9b34fb`, `0000ae01-0000-1000-8000-00805f9b34fb`, and `0000ae02-0000-1000-8000-00805f9b34fb`; additional UUIDs also occur.
+
+**Interpretation:** this is materially stronger evidence that the HTC companion app bundles a JieLi-based accessory stack and charging-case support. It is still not proof that the specific HTC NE40 is an AC6931/AC6971 device, that it uses the AE00/AE01/AE02 GATT service, or that those case commands apply to the NE40. The APK contains multiple generic SDK configurations and other unrelated application components. No vendor command has therefore been sent by Rymbuds.
+
+## Next protocol-validation step
+
+Capture the NE40's actual GATT service/characteristic table while connected to the HTC app, then capture notification/write traffic for a harmless read-only status refresh and a case-screen setting change. Match those observed UUIDs and payloads to the SDK evidence above before implementing the BLE transport or charging-case commands. Do not use the AC6931/AC6971 JSON as a device profile until the NE40's chip/project identity is confirmed.

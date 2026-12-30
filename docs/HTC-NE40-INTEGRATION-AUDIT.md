@@ -39,6 +39,36 @@ Do not reuse the JieLi driver as a guess and do not copy proprietary DEX or nati
 
 The available evidence is insufficient to implement a reliable NE40 command driver. The next required artifact is a BLE/GATT and command trace from the HTC companion app, or a protocol specification. Until then, this document records the safe integration boundary and audit plan; it does not claim the driver is implemented.
 
+## Companion-app feature inventory (screenshots supplied 30 December 2026)
+
+The four HTC companion-app screenshots establish the user-visible behavior that the Rymbuds NE40 integration is expected to reproduce. These are not speculative feature requests: they are visible controls in the installed HTC app for the paired device.
+
+| Area | HTC app behavior to reproduce in Rymbuds |
+|---|---|
+| Device overview | Left earbud, charging case, and right earbud battery percentages; device identity |
+| Find device | Last-known location card/map and a play-sound action |
+| Equalizer | Normal, Batu, Ayah, Klasik, and Jazz presets; ten adjustable bands at 31, 63, 125, 250, 500, 1k, 2k, 4k, 8k, and 16k Hz |
+| Gesture shortcuts | Independent left/right actions for single tap, double tap, and triple tap; screenshot shows play/pause, previous/next track, and game mode assignments |
+| Case display | Change the charging-case wallpaper/watch-face |
+| Device settings | Rename device and clear pairing/installation record |
+
+The map card is a location feature, not proof that the earbuds contain GPS. Rymbuds should treat it as last-known phone/device location unless the actual protocol or app behavior demonstrates a different source. The play-sound action is a separate control and must be verified to reach the earbuds.
+
+## Implementation status after screenshot review
+
+The existing `HtcNe40Buds` class is only a safe connection/battery fallback. It does **not** implement the feature inventory above. The Android platform's generic `findSound` capability plays a phone-generated media tone; that is not yet proven equivalent to the HTC app's NE40-specific locate command. The current driver must not be described as a complete NE40 integration.
+
+Implementation order:
+1. Add/verify BLE GATT discovery and a transport that can read, write, and receive notifications on the NE40's actual service/characteristics.
+2. Implement the vendor session/authentication and packet framing from captured NE40 traffic.
+3. Implement battery and device identity, then equalizer presets/custom ten-band curve.
+4. Implement left/right single/double/triple gesture assignments and game mode.
+5. Implement the case display wallpaper and any case-specific settings.
+6. Implement locate sound and last-known location behavior, keeping phone location separate from earbud commands.
+7. Add protocol parser/encoder tests and hardware acceptance tests for every feature.
+
+The HTC screenshots define expected behavior and labels. They do not expose the Bluetooth payloads, characteristic properties, authentication, or command IDs. The companion APK's JieLi SDK evidence is a lead, not sufficient proof that the NE40 uses the same RCSP transport or any particular UUID. Do not send guessed writes to the physical device.
+
 ## APK inspection evidence (30 December 2026)
 
 The three supplied APK splits were re-opened and inspected as ZIP/Dex/native-library contents. SHA-256 fingerprints:

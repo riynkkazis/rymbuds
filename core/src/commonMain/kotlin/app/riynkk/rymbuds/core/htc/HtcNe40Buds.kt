@@ -6,7 +6,9 @@ import app.riynkk.rymbuds.core.model.Battery
 import app.riynkk.rymbuds.core.model.Buds
 import app.riynkk.rymbuds.core.model.BudsState
 import app.riynkk.rymbuds.core.model.Change
+import app.riynkk.rymbuds.core.model.EarPrintState
 import app.riynkk.rymbuds.core.model.Equalizer
+import app.riynkk.rymbuds.core.model.Toggle
 import app.riynkk.rymbuds.core.model.Link
 import app.riynkk.rymbuds.core.model.TouchControls
 import kotlinx.coroutines.CancellationException
@@ -38,8 +40,9 @@ class HtcNe40Buds(
     private val open: suspend () -> Connection,
     private val look: suspend () -> Pair<Boolean, Int?>,
     private val log: (String) -> Unit = {},
+    private val onCustomEq: ((List<Double>?) -> Unit)? = null,
 ) : Buds {
-    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting, canRing = true))
+    private val flow = MutableStateFlow(BudsState(name, name, Link.Connecting, canRing = true, toggles = mapOf(Toggle.GamingMode to false)))
     override val state: StateFlow<BudsState> = flow
 
     private val sending = Mutex()
@@ -157,7 +160,7 @@ class HtcNe40Buds(
                                 presets = HtcNe40Protocol.EQ_PRESETS,
                                 frequencies = HtcNe40Protocol.EQ_FREQUENCIES,
                                 left = preset.gains,
-                                custom = false,
+                                custom = true,
                             ),
                         )
                     }
@@ -234,6 +237,7 @@ class HtcNe40Buds(
         when (change) {
             is Change.Preset -> {
                 val preset = HtcNe40Protocol.EQ_PRESETS.firstOrNull { it.id == change.id } ?: return
+                onCustomEq?.invoke(null)
                 flow.update { cur ->
                     cur.copy(
                         equalizer = cur.equalizer?.copy(presetId = change.id, left = preset.gains, right = preset.gains),
@@ -242,6 +246,34 @@ class HtcNe40Buds(
                 log("HTC NE40 set EQ preset=${change.id} (${preset.name})")
                 runCatching { send(HtcNe40Protocol.setEqPreset(change.id)) }
                     .onFailure { log("HTC NE40 set EQ failed: ${it.message}") }
+            }
+            is Change.Bands -> {
+                flow.update { cur ->
+                    val eq = cur.equalizer ?: return@update cur
+                    cur.copy(equalizer = eq.copy(presetId = Equalizer.CUSTOM, left = change.left, right = change.right))
+                }
+                log("HTC NE40 custom EQ applied (${change.left.size} bands via phone audiofx)")
+                onCustomEq?.invoke(change.left)
+            }
+            is Change.EarPrintTry -> {
+                log("HTC NE40 EarPrint preview (${change.left.size} bands via phone audiofx)")
+                onCustomEq?.invoke(change.left)
+            }
+            is Change.EarPrintSave -> {
+                flow.update { cur ->
+                    cur.copy(earPrint = EarPrintState(on = true, left = change.left, right = change.right, madeAt = change.madeAt))
+                }
+                log("HTC NE40 EarPrint saved & enabled (${change.left.size} bands via phone audiofx)")
+                onCustomEq?.invoke(change.left)
+            }
+            is Change.EarPrintOn -> {
+                val ep = flow.value.earPrint ?: return
+                flow.update { cur -> cur.copy(earPrint = ep.copy(on = change.on)) }
+                if (change.on) onCustomEq?.invoke(ep.left) else onCustomEq?.invoke(null)
+            }
+            is Change.Switch -> {
+                flow.update { cur -> cur.copy(toggles = cur.toggles + (change.toggle to change.on)) }
+                log("HTC NE40 switch ${change.toggle}=${change.on}")
             }
             is Change.Touch -> {
                 flow.update { cur ->
@@ -266,5 +298,6 @@ class HtcNe40Buds(
         runner = null
         connection?.close()
         connection = null
+        onCustomEq?.invoke(null)
     }
 }

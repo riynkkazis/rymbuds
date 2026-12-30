@@ -68,6 +68,7 @@ class AndroidPlatform(
                 { bleGatt(bt, HtcNe40Protocol.SERVICE_UUID, HtcNe40Protocol.WRITE_UUID, HtcNe40Protocol.NOTIFY_UUID) { note(it) } },
                 { bt.connectedNow() to bt.batteryNow() },
                 { note(it) },
+                onCustomEq = { gainsDb -> applyPhoneEqualizer(gainsDb) },
             ).also { it.start() }
             Family.Huawei -> HuaweiBuds(
                 device.name, scope,
@@ -320,6 +321,38 @@ class AndroidPlatform(
             } finally {
                 runCatching { socket.close() }
             }
+        }
+    }
+
+    private var phoneEq: android.media.audiofx.Equalizer? = null
+
+    /**
+     * Applies a 10-band custom/EarPrint curve via Android's global audiofx Equalizer
+     * for earbuds (like HTC NE40) whose BLE protocol only exposes fixed hardware presets.
+     */
+    private fun applyPhoneEqualizer(gainsDb: List<Double>?) {
+        if (gainsDb == null) {
+            runCatching {
+                phoneEq?.enabled = false
+                phoneEq?.release()
+            }
+            phoneEq = null
+            return
+        }
+        runCatching {
+            val eq = phoneEq ?: android.media.audiofx.Equalizer(0, 0).also { phoneEq = it }
+            val bands = eq.numberOfBands.toInt()
+            val range = eq.bandLevelRange
+            val minMb = range[0].toInt()
+            val maxMb = range[1].toInt()
+            for (b in 0 until bands) {
+                val srcIdx = if (gainsDb.size == 1) 0 else ((b.toDouble() / maxOf(1, bands - 1)) * (gainsDb.size - 1)).toInt()
+                val targetMb = (gainsDb[srcIdx] * 100.0).toInt().coerceIn(minMb, maxMb)
+                eq.setBandLevel(b.toShort(), targetMb.toShort())
+            }
+            eq.enabled = true
+        }.onFailure { e ->
+            note("Phone EQ error: ${e.message}")
         }
     }
 

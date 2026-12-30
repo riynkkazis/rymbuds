@@ -13,6 +13,7 @@ import app.riynkk.rymbuds.core.BasicBuds
 import app.riynkk.rymbuds.core.catalog.Catalog
 import app.riynkk.rymbuds.core.catalog.Family
 import app.riynkk.rymbuds.core.catalog.Support
+import app.riynkk.rymbuds.core.htc.HtcNe40Buds
 import app.riynkk.rymbuds.core.huawei.HuaweiBuds
 import app.riynkk.rymbuds.core.link.Connection
 import app.riynkk.rymbuds.core.link.Device
@@ -60,6 +61,7 @@ class AndroidPlatform(
                     soundcore, scope, { soundcoreSocket(bt, soundcore.service) }, { note(it) },
                 ).also { it.start() }
             } ?: SoundcoreBuds(device.name.removePrefix("soundcore ").trim(), scope, { socket(bt) }, { note(it) }).also { it.start() }
+            Family.HtcNe40 -> HtcNe40Buds(device.name, scope) { bt.connectedNow() to bt.batteryNow() }
             Family.Huawei -> HuaweiBuds(
                 device.name, scope,
                 // The serial-port service first; where it lands on the wrong channel, the usual ones by number.

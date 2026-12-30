@@ -4,6 +4,8 @@
     <!-- Talking to paired earbuds. No internet, no location. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Only to find the BLE control address of dual-mode earbuds like HTC NE40 (0xFDB3). Never used for location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- Only to hear how loud the room is before the EarPrint hearing check. Nothing is recorded or kept. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The low-battery alert and the connect notice, and the battery check every quarter hour that carries on after a

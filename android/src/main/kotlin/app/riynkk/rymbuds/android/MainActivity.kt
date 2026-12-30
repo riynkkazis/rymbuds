@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     private var hub: Hub? = null
 
     private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted++ }
+    private val askBt = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted++ }
 
     // The microphone, asked for only when the hearing check wants to hear how quiet the room is.
     private var micAnswer: ((Boolean) -> Unit)? = null
@@ -45,10 +46,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Android 12 and later ask once before an app may talk to paired devices.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
+            )
         ) {
-            ask.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            askBt.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
         } else if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             app.riynkk.rymbuds.ui.BatteryLog().alertOn

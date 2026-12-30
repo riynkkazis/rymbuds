@@ -323,6 +323,7 @@ class AndroidPlatform(
         }
     }
 
+    private val bleAddressCache = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val triedStore by lazy { com.russhwolf.settings.Settings() }
 
     /** A link to the service with [uuid]. */
@@ -342,6 +343,84 @@ class AndroidPlatform(
      * A BLE GATT control link (used by HTC NE40 service 0xDF97: write 0xDF98, notify 0xDF99).
      * Enables CCCD 0x2902 notifications on [notifyUuid] and streams incoming bytes into [Connection.read].
      */
+    /**
+     * Dual-mode earbuds like HTC NE40 advertise BLE control (0xFDB3 / 0xDF97) under a different
+     * MAC address than their bonded Classic BR/EDR audio device. Scans briefly for a matching
+     * BLE advertiser and caches its address; falls back to [classicDevice] if scanning isn't permitted.
+     */
+    private fun resolveBleDevice(
+        classicDevice: BluetoothDevice,
+        advServiceUuid: String,
+        log: (String) -> Unit,
+    ): BluetoothDevice {
+        val btAdapter = adapter ?: return classicDevice
+        bleAddressCache[classicDevice.address]?.let { cached ->
+            log("BLE using cached address=$cached for ${classicDevice.address}")
+            return runCatching { btAdapter.getRemoteDevice(cached) }.getOrDefault(classicDevice)
+        }
+        val scanner = btAdapter.bluetoothLeScanner ?: run {
+            log("BLE scanner unavailable; using classic addr=${classicDevice.address}")
+            return classicDevice
+        }
+        val hasScan = android.os.Build.VERSION.SDK_INT < 31 ||
+            context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!hasScan) {
+            log("BLE BLUETOOTH_SCAN permission not granted; using classic addr=${classicDevice.address}")
+            return classicDevice
+        }
+
+        val found = java.util.concurrent.atomic.AtomicReference<BluetoothDevice?>(null)
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val targetName = classicDevice.name?.trim().orEmpty()
+        val advParcel = android.os.ParcelUuid.fromString(advServiceUuid)
+
+        val scanCb = object : android.bluetooth.le.ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: android.bluetooth.le.ScanResult) {
+                val dev = result.device ?: return
+                val name = (result.scanRecord?.deviceName ?: dev.name).orEmpty().trim()
+                val hasUuid = result.scanRecord?.serviceUuids?.any { it == advParcel } == true
+                val nameMatch = targetName.isNotEmpty() && name.equals(targetName, ignoreCase = true)
+                if (hasUuid && nameMatch) {
+                    log("BLE scan matched: addr=${dev.address} name=$name rssi=${result.rssi} (0xFDB3+name)")
+                    found.set(dev)
+                    latch.countDown()
+                } else if (nameMatch && found.get() == null) {
+                    log("BLE scan name match: addr=${dev.address} name=$name rssi=${result.rssi}")
+                    found.set(dev)
+                    latch.countDown()
+                }
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                log("BLE scan failed: errorCode=$errorCode")
+                latch.countDown()
+            }
+        }
+
+        val settings = android.bluetooth.le.ScanSettings.Builder()
+            .setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
+
+        log("BLE scanning up to 6s for '$targetName' / $advServiceUuid ...")
+        val started = runCatching { scanner.startScan(null, settings, scanCb) }.isSuccess
+        if (!started) {
+            log("BLE startScan failed; using classic addr=${classicDevice.address}")
+            return classicDevice
+        }
+        try {
+            latch.await(6, java.util.concurrent.TimeUnit.SECONDS)
+        } finally {
+            runCatching { scanner.stopScan(scanCb) }
+        }
+        val match = found.get()
+        if (match != null) {
+            bleAddressCache[classicDevice.address] = match.address
+            return match
+        }
+        log("BLE scan found no match; falling back to classic addr=${classicDevice.address}")
+        return classicDevice
+    }
+
     private fun bleGatt(
         bt: BluetoothDevice,
         serviceUuid: String,
@@ -441,8 +520,9 @@ class AndroidPlatform(
             }
         }
 
-        log("BLE connectGatt addr=${bt.address} name=${bt.name}")
-        val opened = bt.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+        val target = resolveBleDevice(bt, HtcNe40Protocol.ADV_SERVICE_UUID, log)
+        log("BLE connectGatt addr=${target.address} (classic=${bt.address}) name=${bt.name}")
+        val opened = target.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw LinkException("Couldn't open BLE GATT to ${bt.address}", busy = false)
         gattRef.set(opened)
 

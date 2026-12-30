@@ -150,6 +150,9 @@ fun BudsState.with(change: Change): BudsState = when (change) {
     is Change.HtcNe40Name -> copy(name = change.name)
     is Change.HtcNe40Volume -> copy(htcNe40 = htcNe40?.copy(volume = change.level))
     is Change.HtcNe40SleepMusic -> copy(htcNe40 = htcNe40?.copy(sleepMusic = change.on))
+    is Change.HtcNe40DouyinMode -> copy(htcNe40 = htcNe40?.copy(douyinMode = change.on))
     Change.HtcNe40FactoryReset -> this
     Change.HtcNe40RefreshExtras -> this
+    is Change.HtcNe40UploadWallpaper -> this
+    Change.HtcNe40CancelWallpaper -> this
 }

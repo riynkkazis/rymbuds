@@ -58,6 +58,17 @@ object HtcNe40Protocol {
     const val CMD_GET_WALLPAPER_INFO = 0x18
     const val CMD_WALLPAPER_INFO = 0x19
     const val CMD_WALLPAPER_BIG_PACK = 0x1A
+    // Verified from AuraIntelli Lb41 (Bluetrum/Lanxun):
+    const val CMD_GET_DOUYIN_MODE = 0x27
+    const val CMD_SET_DOUYIN_MODE = 0x31
+
+    // Verified wallpaper transfer constants from AuraIntelli lxWallpaper/a + BleManager
+    const val WALLPAPER_BIG_PACK_SIZE = 4096
+    const val WALLPAPER_SUB_HEADER_SIZE = 10
+    const val WALLPAPER_HEADER_OVERHEAD = 15 // 5-byte frame header + 10-byte 0x1A sub-header
+    const val WALLPAPER_INFO_READY_STATUS = 0x02
+    const val WALLPAPER_PACK_ACK_CONTINUE = 0x00
+    const val WALLPAPER_PACK_ACK_COMPLETE = 0x01
 
     val EQ_FREQUENCIES = listOf(31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 
@@ -81,14 +92,15 @@ object HtcNe40Protocol {
     )
 
     /**
-     * Best-known Bluetrum / AuraIntelli key function ID mapping.
-     * Live hardware CMD 0x05 returned: 00 07 07 08 FF 07 04 08 FF (0x04, 0x07, 0x08, 0xFF).
-     * Both 0x02 and 0x07 decode to PlayPause; 0x07 is sent to match live firmware responses.
+     * Verified Bluetrum / AuraIntelli key function ID mapping from LxKeySettingActivity.initView():
+     *   0=None, 1=Recall/Redial, 2=VoiceAssistant, 3=PreviousSong, 4=NextSong,
+     *   5=VolumeUp, 6=VolumeDown, 7=PlayPause, 8=GamingMode, 0xFF=Unsupported.
+     * Live hardware CMD 0x05 returned: 00 07 07 08 FF 07 04 08 FF.
      */
     fun touchActionFromCode(code: Int): TouchAction = when (code and 0xFF) {
         0x00, 0xFF -> TouchAction.None
-        0x01 -> TouchAction.VoiceAssistant
-        0x02 -> TouchAction.PlayPause
+        0x01 -> TouchAction.None // Recall / Redial (no dedicated TouchAction enum yet)
+        0x02 -> TouchAction.VoiceAssistant
         0x03 -> TouchAction.PreviousSong
         0x04 -> TouchAction.NextSong
         0x05 -> TouchAction.VolumeUp
@@ -100,7 +112,7 @@ object HtcNe40Protocol {
 
     fun codeFromTouchAction(action: TouchAction): Int = when (action) {
         TouchAction.None -> 0x00
-        TouchAction.VoiceAssistant -> 0x01
+        TouchAction.VoiceAssistant -> 0x02
         TouchAction.PlayPause -> 0x07
         TouchAction.PreviousSong -> 0x03
         TouchAction.NextSong -> 0x04
@@ -178,7 +190,8 @@ object HtcNe40Protocol {
         encode(CMD_SET_KEY_SETTING, byteArrayOf(keySlotId(ear, press).toByte(), codeFromTouchAction(action).toByte()))
     fun setKeySetting(payload: ByteArray): ByteArray = encode(CMD_SET_KEY_SETTING, payload)
     fun updateDeviceName(name: String): ByteArray = encode(CMD_UPDATE_DEVICE_NAME, name.encodeToByteArray())
-    fun searchDevice(ring: Boolean): ByteArray = encode(CMD_SEARCH_DEVICE, byteArrayOf(if (ring) 0x01 else 0x00))
+    /** Verified from AuraIntelli LxSearchDeviceActivity: 0x02 = START ringing, 0x01 = STOP ringing. */
+    fun searchDevice(ring: Boolean): ByteArray = encode(CMD_SEARCH_DEVICE, byteArrayOf(if (ring) 0x02 else 0x01))
     fun searchDevice(payload: ByteArray): ByteArray = encode(CMD_SEARCH_DEVICE, payload)
     fun getVolume(): ByteArray = encode(CMD_GET_VOLUME)
     fun setVolume(value: Int): ByteArray = encode(CMD_SET_VOLUME, byteArrayOf(value.coerceIn(0, 100).toByte()))
@@ -187,6 +200,8 @@ object HtcNe40Protocol {
     fun enterSleepMusic(): ByteArray = encode(CMD_ENTER_SLEEP_MUSIC)
     fun exitSleepMusic(): ByteArray = encode(CMD_EXIT_SLEEP_MUSIC)
     fun getWallPaperInfo(): ByteArray = encode(CMD_GET_WALLPAPER_INFO)
+    fun getDouyinMode(): ByteArray = encode(CMD_GET_DOUYIN_MODE)
+    fun setDouyinMode(enabled: Boolean): ByteArray = encode(CMD_SET_DOUYIN_MODE, byteArrayOf(if (enabled) 0x01 else 0x00))
 
     fun parseFrame(bytes: ByteArray): Frame? {
         if (bytes.size < 5) return null
@@ -215,6 +230,13 @@ object HtcNe40Protocol {
     /** Returns true if a command ACK payload is empty or starts with status 0x00. */
     fun parseAckOk(frame: Frame): Boolean =
         frame.payload.isEmpty() || (frame.payload[0].toInt() and 0xFF) == 0
+
+    /** Parses a CMD_GET_DOUYIN_MODE (0x27) response payload: [status, mode]. */
+    fun parseDouyinMode(frame: Frame): Boolean? {
+        if (frame.command != CMD_GET_DOUYIN_MODE || frame.payload.size < 2) return null
+        if ((frame.payload[0].toInt() and 0xFF) != 0) return null
+        return (frame.payload[1].toInt() and 0xFF) != 0
+    }
 
     /** Parses a CMD_GET_VOLUME (0x0B) response payload: [status, volume]. */
     fun parseVolume(frame: Frame): Int? {
@@ -252,6 +274,223 @@ object HtcNe40Protocol {
             put(Ear.Right to Press.Triple, touchActionFromCode(p[7].toInt()))
             if ((p[8].toInt() and 0xFF) != 0xFF) put(Ear.Right to Press.Long, touchActionFromCode(p[8].toInt()))
         }
+    }
+
+    /** Screen parameters returned by CMD_GET_WALLPAPER_INFO (0x18). */
+    data class WallpaperScreenInfo(
+        val width: Int,
+        val height: Int,
+        val mtu: Int,
+        val rotationDegrees: Int,
+    ) {
+        /** Max image payload bytes per CMD 0x1A small packet (matches AuraIntelli `mtu - 15`). */
+        val smallChunkPayload: Int get() = (mtu - WALLPAPER_HEADER_OVERHEAD).coerceIn(20, 240)
+    }
+
+    /** Big-pack ACK returned by CMD_WALLPAPER_BIG_PACK (0x1A). */
+    data class WallpaperPackAck(
+        val status: Int,
+        val packetIndex: Int,
+    ) {
+        val isContinue: Boolean get() = status == WALLPAPER_PACK_ACK_CONTINUE
+        val isComplete: Boolean get() = status == WALLPAPER_PACK_ACK_COMPLETE
+    }
+
+    private fun readU16Le(bytes: ByteArray, offset: Int): Int =
+        (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
+
+    private fun writeU16Le(out: ByteArray, offset: Int, value: Int) {
+        out[offset] = (value and 0xFF).toByte()
+        out[offset + 1] = ((value ushr 8) and 0xFF).toByte()
+    }
+
+    private fun writeI32Le(out: ByteArray, offset: Int, value: Int) {
+        out[offset] = (value and 0xFF).toByte()
+        out[offset + 1] = ((value ushr 8) and 0xFF).toByte()
+        out[offset + 2] = ((value ushr 16) and 0xFF).toByte()
+        out[offset + 3] = ((value ushr 24) and 0xFF).toByte()
+    }
+
+    /**
+     * Parses CMD_GET_WALLPAPER_INFO (0x18) response.
+     * In the full frame (`[88 88 18 02 LEN ...payload]`), AuraIntelli reads:
+     *   width LE  @ frame[6..7]   -> payload[1..2]
+     *   height LE @ frame[8..9]   -> payload[3..4]
+     *   mtu LE    @ frame[12..13] -> payload[7..8]
+     *   rotation  @ frame[20]     -> payload[15] (1=90°, 2=180°, 3=270°, else 0°)
+     */
+    fun parseWallpaperInfo(frame: Frame): WallpaperScreenInfo? {
+        if (frame.command != CMD_GET_WALLPAPER_INFO || frame.payload.size < 16) return null
+        val p = frame.payload
+        val width = readU16Le(p, 1)
+        val height = readU16Le(p, 3)
+        val mtu = readU16Le(p, 7)
+        if (width <= 0 || height <= 0 || mtu <= WALLPAPER_HEADER_OVERHEAD) return null
+        val rotation = when (p[15].toInt() and 0xFF) {
+            1 -> 90
+            2 -> 180
+            3 -> 270
+            else -> 0
+        }
+        return WallpaperScreenInfo(width = width, height = height, mtu = mtu, rotationDegrees = rotation)
+    }
+
+    /** 16-bit unsigned byte sum modulo 0x10000 (matches AuraIntelli `lxWallpaper/a.calculateChecksum`). */
+    fun calculateWallpaperChecksum(data: ByteArray): Short {
+        var sum = 0
+        for (b in data) {
+            sum += b.toInt() and 0xFF
+        }
+        return (sum and 0xFFFF).toShort()
+    }
+
+    /** Splits BMP bytes into 4096-byte big packs. */
+    fun wallpaperBigPacks(bmpBytes: ByteArray): List<ByteArray> {
+        if (bmpBytes.isEmpty()) return emptyList()
+        val packs = mutableListOf<ByteArray>()
+        var offset = 0
+        while (offset < bmpBytes.size) {
+            val end = (offset + WALLPAPER_BIG_PACK_SIZE).coerceAtMost(bmpBytes.size)
+            packs.add(bmpBytes.copyOfRange(offset, end))
+            offset = end
+        }
+        return packs
+    }
+
+    /** Counts total CMD 0x1A small packets across all 4096-byte big packs. */
+    fun totalWallpaperSmallPackets(bmpBytes: ByteArray, smallChunkPayload: Int): Int {
+        require(smallChunkPayload > 0) { "smallChunkPayload must be > 0" }
+        var total = 0
+        for (pack in wallpaperBigPacks(bmpBytes)) {
+            total += (pack.size + smallChunkPayload - 1) / smallChunkPayload
+        }
+        return total
+    }
+
+    /**
+     * Encodes CMD_WALLPAPER_INFO (0x19) — matches AuraIntelli `BleManager.sendWallPaperInfo`.
+     * Payload (10 bytes, LITTLE_ENDIAN):
+     *   [0..1] totalSmallPackets (u16 LE)
+     *   [2..5] totalSizeBytes    (i32 LE)
+     *   [6]    0x00
+     *   [7..8] fileChecksum      (u16 LE, 16-bit byte sum)
+     *   [9]    0x01
+     */
+    fun encodeWallpaperInfo(totalSmallPackets: Int, totalSize: Int, fileChecksum: Short): ByteArray {
+        val payload = ByteArray(10)
+        writeU16Le(payload, 0, totalSmallPackets)
+        writeI32Le(payload, 2, totalSize)
+        payload[6] = 0x00
+        writeU16Le(payload, 7, fileChecksum.toInt() and 0xFFFF)
+        payload[9] = 0x01
+        return encode(CMD_WALLPAPER_INFO, payload)
+    }
+
+    /**
+     * Encodes CMD_WALLPAPER_BIG_PACK (0x1A) — matches AuraIntelli `BleManager.sendWallPaperData`.
+     * Payload (10 + chunk.size bytes, LITTLE_ENDIAN):
+     *   [0..1] packetIndex     (u16 LE, 1-based)
+     *   [2..5] bytesSent       (i32 LE, cumulative bytes including this chunk)
+     *   [6]    progressPercent (0..100)
+     *   [7]    0x00
+     *   [8..9] bigPackChecksum (u16 LE, 16-bit byte sum of current 4096-byte big pack)
+     *   [10..] chunk
+     */
+    fun encodeWallpaperData(
+        packetIndex: Int,
+        bytesSent: Int,
+        progressPercent: Int,
+        bigPackChecksum: Short,
+        chunk: ByteArray,
+    ): ByteArray {
+        val payload = ByteArray(WALLPAPER_SUB_HEADER_SIZE + chunk.size)
+        writeU16Le(payload, 0, packetIndex)
+        writeI32Le(payload, 2, bytesSent)
+        payload[6] = progressPercent.coerceIn(0, 100).toByte()
+        payload[7] = 0x00
+        writeU16Le(payload, 8, bigPackChecksum.toInt() and 0xFFFF)
+        chunk.copyInto(payload, destinationOffset = WALLPAPER_SUB_HEADER_SIZE)
+        return encode(CMD_WALLPAPER_BIG_PACK, payload)
+    }
+
+    /**
+     * Parses CMD_WALLPAPER_INFO (0x19) response (`frame[5]` == `payload[0]`).
+     * Returns true when device replies 0x02 (ready to accept 0x1A chunks).
+     */
+    fun parseWallpaperInfoAck(frame: Frame): Boolean? {
+        if (frame.command != CMD_WALLPAPER_INFO || frame.payload.isEmpty()) return null
+        return (frame.payload[0].toInt() and 0xFF) == WALLPAPER_INFO_READY_STATUS
+    }
+
+    /**
+     * Parses CMD_WALLPAPER_BIG_PACK (0x1A) response.
+     * In the full frame, AuraIntelli reads status @ frame[7] (`payload[2]`)
+     * and echoed packetIndex LE @ frame[8..9] (`payload[3..4]`).
+     * status 0x00 = send next big pack, 0x01 = transfer complete.
+     */
+    fun parseWallpaperBigPackAck(frame: Frame): WallpaperPackAck? {
+        if (frame.command != CMD_WALLPAPER_BIG_PACK || frame.payload.size < 5) return null
+        val status = frame.payload[2].toInt() and 0xFF
+        val packetIndex = readU16Le(frame.payload, 3)
+        return WallpaperPackAck(status = status, packetIndex = packetIndex)
+    }
+
+    /**
+     * Encodes ARGB pixels into AuraIntelli's exact RGB565 BMP format (`BITMAPV3INFOHEADER` / BI_BITFIELDS,
+     * 14-byte file header + 56-byte info header + bottom-to-top little-endian RGB565 pixel rows).
+     */
+    fun encodeRgb565Bmp(argbPixels: IntArray, width: Int, height: Int): ByteArray {
+        require(width > 0 && height > 0) { "Invalid image dimensions ${width}x${height}" }
+        require(argbPixels.size >= width * height) { "Pixel array too small for ${width}x${height}" }
+
+        val pixelDataSize = width * height * 2
+        val totalSize = 14 + 56 + pixelDataSize
+        val out = ByteArray(totalSize)
+
+        // 14-byte BMP file header (addBMPImageHeader)
+        out[0] = 0x42 // 'B'
+        out[1] = 0x4D // 'M'
+        writeI32Le(out, 2, totalSize)
+        // [6..9] reserved = 0
+        out[10] = 0x46 // 70 = 14 + 56 pixel data offset
+
+        // 56-byte BMP info header (addBMPImageInfosHeader)
+        writeI32Le(out, 14, 56)         // biSize = 56
+        writeI32Le(out, 18, width)      // biWidth
+        writeI32Le(out, 22, height)     // biHeight
+        out[26] = 1                     // biPlanes = 1
+        out[28] = 16                    // biBitCount = 16 (RGB565)
+        out[30] = 3                     // biCompression = BI_BITFIELDS
+        out[38] = 0xE0.toByte()         // biXPelsPerMeter (matches AuraIntelli)
+        out[39] = 0x01
+        out[42] = 0x02                  // biYPelsPerMeter (matches AuraIntelli)
+        out[43] = 0x03
+        // Red mask 0x0000F800
+        out[54] = 0x00
+        out[55] = 0xF8.toByte()
+        // Green mask 0x000007E0
+        out[58] = 0xE0.toByte()
+        out[59] = 0x07
+        // Blue mask 0x0000001F
+        out[62] = 0x1F
+        // Alpha mask = 0
+
+        // Bottom-to-top RGB565 LE pixel data (addBMP_RGB_5652)
+        var dst = 70
+        for (row in height - 1 downTo 0) {
+            val rowOffset = row * width
+            for (col in 0 until width) {
+                val pixel = argbPixels[rowOffset + col]
+                val r = (pixel ushr 16) and 0xFF
+                val g = (pixel ushr 8) and 0xFF
+                val b = pixel and 0xFF
+                val rgb565 = ((r ushr 3) shl 11) or ((g ushr 2) shl 5) or (b ushr 3)
+                out[dst] = (rgb565 and 0xFF).toByte()
+                out[dst + 1] = ((rgb565 ushr 8) and 0xFF).toByte()
+                dst += 2
+            }
+        }
+        return out
     }
 
     /**

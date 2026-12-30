@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -35,9 +36,27 @@ fun HtcNe40Section(state: BudsState, change: (Change) -> Unit) {
     var showRename by remember { mutableStateOf(false) }
     var draftName by remember(state.name) { mutableStateOf(state.name) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var localWallpaperError by remember { mutableStateOf<String?>(null) }
 
     val deviceVolume = extras.volume
     var sliderVol by remember(deviceVolume) { mutableFloatStateOf((deviceVolume ?: 0).toFloat()) }
+
+    val screenW = extras.wallpaperWidth ?: 0
+    val screenH = extras.wallpaperHeight ?: 0
+    val screenReady = screenW > 0 && screenH > 0 && (extras.wallpaperMtu ?: 0) > 15
+
+    val pickWallpaper = rememberHtcNe40WallpaperPicker(
+        targetWidth = screenW,
+        targetHeight = screenH,
+        rotationDegrees = extras.wallpaperRotation,
+        onPicked = { bmpBytes ->
+            localWallpaperError = null
+            change(Change.HtcNe40UploadWallpaper(bmpBytes))
+        },
+        onError = { message ->
+            localWallpaperError = message
+        },
+    )
 
     Panel {
         SectionTitle("HTC NE40")
@@ -58,6 +77,15 @@ fun HtcNe40Section(state: BudsState, change: (Change) -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             )
         }
+
+        SwitchRow(
+            BudsIcons.Game,
+            "Mode TikTok / Douyin",
+            extras.douyinMode == true,
+            { change(Change.HtcNe40DouyinMode(it)) },
+            detail = "Kontrol scroll video (CMD 0x27 / 0x31 dari AuraIntelli)",
+            color = Hue.Purple,
+        )
 
         SwitchRow(
             BudsIcons.Moon,
@@ -81,10 +109,48 @@ fun HtcNe40Section(state: BudsState, change: (Change) -> Unit) {
         LinkRow(
             BudsIcons.Info,
             "Info wallpaper case",
-            extras.wallpaperInfo ?: "Ketuk untuk membaca dari case",
+            extras.wallpaperInfo ?: "Ketuk untuk membaca resolusi layar case (CMD 0x18)",
             color = Hue.Teal,
         ) {
+            localWallpaperError = null
             change(Change.HtcNe40RefreshExtras)
+        }
+
+        if (pickWallpaper != null) {
+            if (extras.wallpaperUploading) {
+                val progress = (extras.wallpaperProgress ?: 0).coerceIn(0, 100)
+                SectionTitle("Mengunggah wallpaper: $progress%")
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+                TextButton(
+                    onClick = { change(Change.HtcNe40CancelWallpaper) },
+                    modifier = Modifier.padding(bottom = 4.dp),
+                ) {
+                    Text("Batalkan upload")
+                }
+            } else {
+                LinkRow(
+                    BudsIcons.Info,
+                    "Upload wallpaper case",
+                    if (screenReady) "Pilih gambar (${screenW}×${screenH}, RGB565 BMP · CMD 0x19/0x1A)"
+                    else "Baca info layar case terlebih dahulu (CMD 0x18)",
+                    color = Hue.Green,
+                ) {
+                    localWallpaperError = null
+                    if (screenReady) {
+                        pickWallpaper()
+                    } else {
+                        change(Change.HtcNe40RefreshExtras)
+                    }
+                }
+            }
+
+            val statusText = localWallpaperError ?: extras.wallpaperStatus
+            if (!statusText.isNullOrBlank()) {
+                Hint(statusText, Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+            }
         }
 
         LinkRow(

@@ -416,6 +416,16 @@ class SoundcoreBuds(
         // The Liberty 4 NC's transparency has no level.
         is Change.AmbientLevel -> false
         Change.ResetControls -> ack(A3947.BUTTON_RESET, ByteArray(0)).also { if (it) refresh() }
+        // Vendor-specific actions (e.g., HTC NE40) do not apply to Soundcore devices.
+        is Change.HtcNe40Name,
+        is Change.HtcNe40Volume,
+        is Change.HtcNe40SleepMusic,
+        is Change.HtcNe40DouyinMode,
+        Change.HtcNe40FactoryReset,
+        Change.HtcNe40RefreshExtras,
+        is Change.HtcNe40UploadWallpaper,
+        Change.HtcNe40CancelWallpaper,
+        -> false
     }
 
     private fun keepEarPrint(now: ByteArray, left: List<Double>, right: List<Double>, madeAt: Long, on: Boolean) {

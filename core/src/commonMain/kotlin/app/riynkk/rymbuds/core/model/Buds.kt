@@ -248,7 +248,15 @@ data class AutoPowerOff(val enabled: Boolean, val minutes: Int, val choices: Lis
 data class HtcNe40Extras(
     val volume: Int? = null,
     val sleepMusic: Boolean = false,
+    val douyinMode: Boolean? = null,
     val wallpaperInfo: String? = null,
+    val wallpaperWidth: Int? = null,
+    val wallpaperHeight: Int? = null,
+    val wallpaperMtu: Int? = null,
+    val wallpaperRotation: Int = 0,
+    val wallpaperProgress: Int? = null,
+    val wallpaperStatus: String? = null,
+    val wallpaperUploading: Boolean = false,
     val ancSupported: Boolean? = null,
 )
 
@@ -283,6 +291,13 @@ sealed interface Change {
     data class HtcNe40Name(val name: String) : Change
     data class HtcNe40Volume(val level: Int) : Change
     data class HtcNe40SleepMusic(val on: Boolean) : Change
+    data class HtcNe40DouyinMode(val on: Boolean) : Change
     data object HtcNe40FactoryReset : Change
     data object HtcNe40RefreshExtras : Change
+    data class HtcNe40UploadWallpaper(val bmpBytes: ByteArray) : Change {
+        override fun equals(other: Any?): Boolean =
+            this === other || (other is HtcNe40UploadWallpaper && bmpBytes.contentEquals(other.bmpBytes))
+        override fun hashCode(): Int = bmpBytes.contentHashCode()
+    }
+    data object HtcNe40CancelWallpaper : Change
 }

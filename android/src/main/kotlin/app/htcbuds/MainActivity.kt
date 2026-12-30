@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
     ) { results ->
         val allOk = results.values.all { it }
         if (allOk) {
-            ble?.startScan(autoConnectBest = false)
+            ble?.startScan(autoConnectBest = true)
         } else {
             ble?.log("Sebagian izin Bluetooth ditolak.")
         }
@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                     ble = manager,
                     onRequestScan = {
                         if (hasBlePermissions()) {
-                            manager.startScan(autoConnectBest = false)
+                            manager.startScan(autoConnectBest = true)
                         } else {
                             requestBlePermissions()
                         }

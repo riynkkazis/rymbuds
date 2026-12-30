@@ -181,7 +181,22 @@ class HtcBleManager(
         }
 
         scanJob = scope.launch {
-            delay(8_000L)
+            var elapsed = 0L
+            while (elapsed < 8_000L) {
+                delay(500L)
+                elapsed += 500L
+                if (autoConnectBest && elapsed >= 1_500L) {
+                    val quickMatch = _state.value.discoveredDevices.firstOrNull {
+                        it.hasBluetrumMfg && ("df97" in it.uuids || "fdb3" in it.uuids)
+                    }
+                    if (quickMatch != null) {
+                        stopScan()
+                        log("Auto-connect ke ${quickMatch.name} (${quickMatch.address})")
+                        connect(quickMatch.address, quickMatch.name)
+                        return@launch
+                    }
+                }
+            }
             stopScan()
             val list = _state.value.discoveredDevices
             log("Scan selesai. ${list.size} perangkat terlihat.")

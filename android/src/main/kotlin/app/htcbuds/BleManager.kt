@@ -173,7 +173,7 @@ class HtcBleManager(
 
         activeScanCb = cb
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-        val ok = runCatching { scanner.startScan(null, settings, cb) }.getOrDefault(false)
+        val ok = runCatching { scanner.startScan(null, settings, cb) }.isSuccess
         if (!ok) {
             log("startScan() gagal dijalankan")
             _state.update { it.copy(scanning = false, status = "startScan gagal") }

@@ -53,6 +53,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -194,6 +195,9 @@ private fun HomeTab(
     var showRename by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
     var renameInput by remember { mutableStateOf(state.deviceName) }
+    var volumeDraft by remember(state.volume) {
+        mutableFloatStateOf((state.volume ?: 0).toFloat())
+    }
 
     Column(
         modifier = modifier
@@ -234,8 +238,9 @@ private fun HomeTab(
             Column(modifier = Modifier.padding(14.dp)) {
                 Text("Volume Earbuds: ${state.volume?.toString() ?: "-"}", fontWeight = FontWeight.SemiBold)
                 Slider(
-                    value = (state.volume ?: 0).toFloat(),
-                    onValueChange = { ble.setVolume(it.toInt()) },
+                    value = volumeDraft,
+                    onValueChange = { volumeDraft = it },
+                    onValueChangeFinished = { ble.setVolume(volumeDraft.toInt()) },
                     valueRange = 0f..100f,
                     enabled = state.connected,
                 )

@@ -31,6 +31,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Run core JVM tests
+        run: ./gradlew :core:jvmTest --stacktrace --no-daemon
+
       - name: Build debug APK
         run: ./gradlew :android:assembleDebug --stacktrace --no-daemon
 

@@ -690,10 +690,13 @@ private val PROMPTS = listOf(
 
 @Composable
 fun PromptsSection(state: BudsState, change: (Change) -> Unit) {
-    Panel {
-        SectionTitle("Sound and prompts")
-        PROMPTS.filter { it.first in state.toggles }.forEach { (toggle, detail) ->
-            SwitchRow(toggle.icon(), toggle.label(), state.toggles[toggle] == true, { change(Change.Switch(toggle, it)) }, detail = detail, color = toggle.hue())
+    val promptItems = PROMPTS.filter { it.first in state.toggles }
+    if (promptItems.isNotEmpty()) {
+        Panel {
+            SectionTitle("Sound and prompts")
+            promptItems.forEach { (toggle, detail) ->
+                SwitchRow(toggle.icon(), toggle.label(), state.toggles[toggle] == true, { change(Change.Switch(toggle, it)) }, detail = detail, color = toggle.hue())
+            }
         }
     }
     state.autoPowerOff?.let { off ->

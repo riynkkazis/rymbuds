@@ -1,5 +1,8 @@
 package app.riynkk.rymbuds.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -24,7 +27,7 @@ import app.riynkk.rymbuds.ui.blocks.Hue
 import app.riynkk.rymbuds.ui.blocks.LinkRow
 import app.riynkk.rymbuds.ui.blocks.Panel
 import app.riynkk.rymbuds.ui.blocks.SectionTitle
-import app.riynkk.rymbuds.ui.blocks.SwitchRow
+import app.riynkk.rymbuds.ui.blocks.ToggleTile
 import app.riynkk.rymbuds.ui.icons.BudsIcons
 import kotlin.math.roundToInt
 
@@ -58,108 +61,122 @@ fun HtcNe40Section(state: BudsState, change: (Change) -> Unit) {
         },
     )
 
-    Panel {
-        SectionTitle("HTC NE40")
-        Hint(
-            if (extras.ancSupported == false) "ANC aktif tidak didukung oleh hardware HTC NE40."
-            else "Kontrol khusus HTC NE40 melalui BLE (0xDF97).",
-            Modifier.padding(bottom = 6.dp),
-        )
-
-        if (deviceVolume != null) {
-            SectionTitle("Volume earbuds: ${sliderVol.roundToInt()}")
-            Slider(
-                value = sliderVol,
-                onValueChange = { sliderVol = it },
-                onValueChangeFinished = { change(Change.HtcNe40Volume(sliderVol.roundToInt())) },
-                valueRange = 0f..(if (deviceVolume > 16) 100f else 16f),
-                steps = if (deviceVolume > 16) 0 else 15,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            )
-        }
-
-        SwitchRow(
-            BudsIcons.Game,
-            "Mode TikTok / Douyin",
-            extras.douyinMode == true,
-            { change(Change.HtcNe40DouyinMode(it)) },
-            detail = "Kontrol scroll video (CMD 0x27 / 0x31 dari AuraIntelli)",
-            color = Hue.Purple,
-        )
-
-        SwitchRow(
-            BudsIcons.Moon,
-            "Sleep music",
-            extras.sleepMusic,
-            { change(Change.HtcNe40SleepMusic(it)) },
-            detail = "Kirim perintah enter/exit sleep music ke NE40",
-            color = Hue.Indigo,
-        )
-
-        LinkRow(
-            BudsIcons.Bluetooth,
-            "Ganti nama perangkat",
-            state.name,
-            color = Hue.Blue,
-        ) {
-            draftName = state.name
-            showRename = true
-        }
-
-        LinkRow(
-            BudsIcons.Info,
-            "Info wallpaper case",
-            extras.wallpaperInfo ?: "Ketuk untuk membaca resolusi layar case (CMD 0x18)",
-            color = Hue.Teal,
-        ) {
-            localWallpaperError = null
-            change(Change.HtcNe40RefreshExtras)
-        }
-
-        if (pickWallpaper != null) {
-            if (extras.wallpaperUploading) {
-                val progress = (extras.wallpaperProgress ?: 0).coerceIn(0, 100)
-                SectionTitle("Mengunggah wallpaper: $progress%")
-                LinearProgressIndicator(
-                    progress = { progress / 100f },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 2-column Quick switches matching Rymbuds native Liberty 4 NC style
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Quick switches")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToggleTile(
+                    icon = BudsIcons.Game,
+                    title = "Mode TikTok",
+                    on = extras.douyinMode == true,
+                    modifier = Modifier.weight(1f),
+                    detail = if (extras.douyinMode == true) "Aktif" else "Mati",
+                    onToggle = { change(Change.HtcNe40DouyinMode(extras.douyinMode != true)) },
                 )
-                TextButton(
-                    onClick = { change(Change.HtcNe40CancelWallpaper) },
-                    modifier = Modifier.padding(bottom = 4.dp),
-                ) {
-                    Text("Batalkan upload")
-                }
-            } else {
-                LinkRow(
-                    BudsIcons.Info,
-                    "Upload wallpaper case",
-                    if (screenReady) "Pilih gambar (${screenW}×${screenH}, RGB565 BMP · CMD 0x19/0x1A)"
-                    else "Baca info layar case terlebih dahulu (CMD 0x18)",
-                    color = Hue.Green,
-                ) {
-                    localWallpaperError = null
-                    if (screenReady) {
-                        pickWallpaper()
-                    } else {
+                ToggleTile(
+                    icon = BudsIcons.Moon,
+                    title = "Sleep music",
+                    on = extras.sleepMusic,
+                    modifier = Modifier.weight(1f),
+                    detail = if (extras.sleepMusic) "Aktif" else "Mati",
+                    onToggle = { change(Change.HtcNe40SleepMusic(!extras.sleepMusic)) },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToggleTile(
+                    icon = BudsIcons.Info,
+                    title = "Wallpaper case",
+                    on = extras.wallpaperUploading,
+                    modifier = Modifier.weight(1f),
+                    detail = when {
+                        extras.wallpaperUploading -> "Upload ${extras.wallpaperProgress ?: 0}%"
+                        screenReady && pickWallpaper != null -> "Pilih ${screenW}×${screenH}"
+                        screenReady -> "${screenW}×${screenH}"
+                        else -> "Baca info layar"
+                    },
+                    onToggle = {
+                        localWallpaperError = null
+                        when {
+                            extras.wallpaperUploading -> change(Change.HtcNe40CancelWallpaper)
+                            screenReady && pickWallpaper != null -> pickWallpaper()
+                            else -> change(Change.HtcNe40RefreshExtras)
+                        }
+                    },
+                )
+                ToggleTile(
+                    icon = BudsIcons.Info,
+                    title = "Info layar case",
+                    on = screenReady,
+                    modifier = Modifier.weight(1f),
+                    detail = if (screenReady) "${screenW}×${screenH} · ${extras.wallpaperRotation}°" else "Ketuk refresh",
+                    onToggle = {
+                        localWallpaperError = null
                         change(Change.HtcNe40RefreshExtras)
+                    },
+                )
+            }
+        }
+
+        val statusText = localWallpaperError ?: extras.wallpaperStatus
+        if (extras.wallpaperUploading || !statusText.isNullOrBlank()) {
+            Panel {
+                if (extras.wallpaperUploading) {
+                    val progress = (extras.wallpaperProgress ?: 0).coerceIn(0, 100)
+                    SectionTitle("Mengunggah wallpaper: $progress%")
+                    LinearProgressIndicator(
+                        progress = { progress / 100f },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                    TextButton(onClick = { change(Change.HtcNe40CancelWallpaper) }) {
+                        Text("Batalkan upload")
                     }
                 }
-            }
-
-            val statusText = localWallpaperError ?: extras.wallpaperStatus
-            if (!statusText.isNullOrBlank()) {
-                Hint(statusText, Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+                if (!statusText.isNullOrBlank()) {
+                    Hint(statusText, Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                }
             }
         }
 
-        LinkRow(
-            BudsIcons.Power,
-            "Factory reset",
-            "Reset pengaturan HTC NE40 ke bawaan pabrik",
-            color = Hue.Red,
-        ) {
-            showResetConfirm = true
+        Panel {
+            SectionTitle("HTC NE40")
+            if (extras.ancSupported == false) {
+                Hint(
+                    "ANC aktif tidak didukung oleh hardware HTC NE40.",
+                    Modifier.padding(bottom = 6.dp),
+                )
+            }
+
+            if (deviceVolume != null) {
+                SectionTitle("Volume earbuds: ${sliderVol.roundToInt()}")
+                Slider(
+                    value = sliderVol,
+                    onValueChange = { sliderVol = it },
+                    onValueChangeFinished = { change(Change.HtcNe40Volume(sliderVol.roundToInt())) },
+                    valueRange = 0f..(if (deviceVolume > 16) 100f else 16f),
+                    steps = if (deviceVolume > 16) 0 else 15,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                )
+            }
+
+            LinkRow(
+                BudsIcons.Bluetooth,
+                "Ganti nama perangkat",
+                state.name,
+                color = Hue.Blue,
+            ) {
+                draftName = state.name
+                showRename = true
+            }
+
+            LinkRow(
+                BudsIcons.Power,
+                "Factory reset",
+                "Reset pengaturan HTC NE40 ke bawaan pabrik",
+                color = Hue.Red,
+            ) {
+                showResetConfirm = true
+            }
         }
     }
 

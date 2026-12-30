@@ -122,19 +122,24 @@ object HtcNe40Protocol {
         TouchAction.ListeningMode -> 0x00
     }
 
-    /** Key slot index for CMD 0x08 (88 88 08 01 02 <keyId> <funcId>). */
+    /**
+     * Key slot index for CMD 0x08 (88 88 08 01 02 <keyId> <funcId>).
+     * Verified 0-based on live HTC NE40 hardware log (30 Dec 2026):
+     *   sending keyId=1 modified payload[2] (Left Double), keyId=2 modified payload[3] (Left Triple),
+     *   keyId=5 modified payload[6] (Right Double), keyId=6 modified payload[7] (Right Triple).
+     */
     fun keySlotId(ear: Ear, press: Press): Int = when (ear) {
         Ear.Left -> when (press) {
-            Press.Single -> 0x01
-            Press.Double -> 0x02
-            Press.Triple -> 0x03
-            Press.Long -> 0x04
+            Press.Single -> 0x00
+            Press.Double -> 0x01
+            Press.Triple -> 0x02
+            Press.Long -> 0x03
         }
         Ear.Right -> when (press) {
-            Press.Single -> 0x05
-            Press.Double -> 0x06
-            Press.Triple -> 0x07
-            Press.Long -> 0x08
+            Press.Single -> 0x04
+            Press.Double -> 0x05
+            Press.Triple -> 0x06
+            Press.Long -> 0x07
         }
     }
 

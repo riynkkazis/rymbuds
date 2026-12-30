@@ -14,6 +14,7 @@ import app.riynkk.rymbuds.core.catalog.Catalog
 import app.riynkk.rymbuds.core.catalog.Family
 import app.riynkk.rymbuds.core.catalog.Support
 import app.riynkk.rymbuds.core.htc.HtcNe40Buds
+import app.riynkk.rymbuds.core.htc.HtcNe40Protocol
 import app.riynkk.rymbuds.core.huawei.HuaweiBuds
 import app.riynkk.rymbuds.core.link.Connection
 import app.riynkk.rymbuds.core.link.Device
@@ -61,7 +62,13 @@ class AndroidPlatform(
                     soundcore, scope, { soundcoreSocket(bt, soundcore.service) }, { note(it) },
                 ).also { it.start() }
             } ?: SoundcoreBuds(device.name.removePrefix("soundcore ").trim(), scope, { socket(bt) }, { note(it) }).also { it.start() }
-            Family.HtcNe40 -> HtcNe40Buds(device.name, scope, { serial(bt, null) }, { bt.connectedNow() to bt.batteryNow() }, { note(it) })
+            Family.HtcNe40 -> HtcNe40Buds(
+                device.name,
+                scope,
+                { bleGatt(bt, HtcNe40Protocol.SERVICE_UUID, HtcNe40Protocol.WRITE_UUID, HtcNe40Protocol.NOTIFY_UUID) },
+                { bt.connectedNow() to bt.batteryNow() },
+                { note(it) },
+            ).also { it.start() }
             Family.Huawei -> HuaweiBuds(
                 device.name, scope,
                 // The serial-port service first; where it lands on the wrong channel, the usual ones by number.
@@ -328,6 +335,164 @@ class AndroidPlatform(
             throw LinkException("Couldn't reach the earbuds: ${e.message}", busy = false)
         }
         return SocketConnection(socket)
+    }
+
+
+    /**
+     * A BLE GATT control link (used by HTC NE40 service 0xDF97: write 0xDF98, notify 0xDF99).
+     * Enables CCCD 0x2902 notifications on [notifyUuid] and streams incoming bytes into [Connection.read].
+     */
+    private fun bleGatt(
+        bt: BluetoothDevice,
+        serviceUuid: String,
+        writeUuid: String,
+        notifyUuid: String,
+    ): Connection {
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val queue = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+        val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+        @Volatile var error: String? = null
+        @Volatile var gattRef: android.bluetooth.BluetoothGatt? = null
+        @Volatile var writeChar: android.bluetooth.BluetoothGattCharacteristic? = null
+
+        val callback = object : android.bluetooth.BluetoothGattCallback() {
+            override fun onConnectionStateChange(gatt: android.bluetooth.BluetoothGatt, status: Int, newState: Int) {
+                if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED && status == android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
+                    if (!gatt.requestMtu(247)) {
+                        gatt.discoverServices()
+                    }
+                } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
+                    closed.set(true)
+                    if (ready.count > 0) {
+                        error = "BLE disconnected (status=$status)"
+                        ready.countDown()
+                    }
+                    queue.offer(ByteArray(0))
+                }
+            }
+
+            override fun onMtuChanged(gatt: android.bluetooth.BluetoothGatt, mtu: Int, status: Int) {
+                gatt.discoverServices()
+            }
+
+            override fun onServicesDiscovered(gatt: android.bluetooth.BluetoothGatt, status: Int) {
+                if (status != android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
+                    error = "BLE service discovery failed (status=$status)"
+                    ready.countDown()
+                    return
+                }
+                val svc = gatt.getService(UUID.fromString(serviceUuid))
+                val wc = svc?.getCharacteristic(UUID.fromString(writeUuid))
+                val nc = svc?.getCharacteristic(UUID.fromString(notifyUuid))
+                if (svc == null || wc == null || nc == null) {
+                    error = "BLE service $serviceUuid or characteristics missing"
+                    ready.countDown()
+                    return
+                }
+                writeChar = wc
+                gatt.setCharacteristicNotification(nc, true)
+                val cccd = nc.getDescriptor(UUID.fromString(HtcNe40Protocol.CCCD_UUID))
+                if (cccd != null) {
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        gatt.writeDescriptor(cccd, android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        cccd.value = android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                        @Suppress("DEPRECATION")
+                        gatt.writeDescriptor(cccd)
+                    }
+                } else {
+                    ready.countDown()
+                }
+            }
+
+            override fun onDescriptorWrite(gatt: android.bluetooth.BluetoothGatt, descriptor: android.bluetooth.BluetoothGattDescriptor, status: Int) {
+                if (status != android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
+                    error = "BLE notification subscribe failed (status=$status)"
+                }
+                ready.countDown()
+            }
+
+            @Suppress("DEPRECATION")
+            override fun onCharacteristicChanged(gatt: android.bluetooth.BluetoothGatt, characteristic: android.bluetooth.BluetoothGattCharacteristic) {
+                val value = characteristic.value ?: return
+                if (value.isNotEmpty()) queue.offer(value.copyOf())
+            }
+
+            override fun onCharacteristicChanged(
+                gatt: android.bluetooth.BluetoothGatt,
+                characteristic: android.bluetooth.BluetoothGattCharacteristic,
+                value: ByteArray,
+            ) {
+                if (value.isNotEmpty()) queue.offer(value.copyOf())
+            }
+        }
+
+        gattRef = bt.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+            ?: throw LinkException("Couldn't open BLE GATT to ${bt.address}", busy = false)
+
+        val ok = ready.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        if (!ok || error != null) {
+            runCatching { gattRef?.disconnect(); gattRef?.close() }
+            throw LinkException(error ?: "BLE GATT handshake timed out", busy = false)
+        }
+
+        return object : Connection {
+            private var leftover: ByteArray? = null
+            private var leftoverPos = 0
+
+            override fun read(into: ByteArray): Int {
+                while (true) {
+                    val cur = leftover
+                    if (cur != null && leftoverPos < cur.size) {
+                        val n = minOf(into.size, cur.size - leftoverPos)
+                        cur.copyInto(into, 0, leftoverPos, leftoverPos + n)
+                        leftoverPos += n
+                        if (leftoverPos >= cur.size) {
+                            leftover = null
+                            leftoverPos = 0
+                        }
+                        return n
+                    }
+                    if (closed.get() && queue.isEmpty()) return -1
+                    val next = try {
+                        queue.take()
+                    } catch (_: InterruptedException) {
+                        return -1
+                    }
+                    if (next.isEmpty() && closed.get()) return -1
+                    leftover = next
+                    leftoverPos = 0
+                }
+            }
+
+            override fun write(bytes: ByteArray) {
+                val g = gattRef ?: throw LinkException("BLE GATT closed")
+                val c = writeChar ?: throw LinkException("BLE write characteristic missing")
+                val type = if ((c.properties and android.bluetooth.BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
+                    android.bluetooth.BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                } else {
+                    android.bluetooth.BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                }
+                val started = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    g.writeCharacteristic(c, bytes, type) == android.bluetooth.BluetoothStatusCodes.SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    c.value = bytes
+                    c.writeType = type
+                    @Suppress("DEPRECATION")
+                    g.writeCharacteristic(c)
+                }
+                if (!started) throw LinkException("BLE write failed")
+            }
+
+            override fun close() {
+                if (closed.compareAndSet(false, true)) {
+                    queue.offer(ByteArray(0))
+                    runCatching { gattRef?.disconnect(); gattRef?.close() }
+                }
+            }
+        }
     }
 
     /** A serial-port link: by its service, or straight to a channel number where [channel] is given. */

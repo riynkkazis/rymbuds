@@ -90,3 +90,19 @@ Confirmed inside the companion APK:
 ## Next protocol-validation step
 
 Capture the NE40's actual GATT service/characteristic table while connected to the HTC app, then capture notification/write traffic for a harmless read-only status refresh and a case-screen setting change. Match those observed UUIDs and payloads to the SDK evidence above before implementing the BLE transport or charging-case commands. Do not use the AC6931/AC6971 JSON as a device profile until the NE40's chip/project identity is confirmed.
+
+
+## Verified BLE GATT protocol findings (30 December 2026)
+
+Live nRF Connect scan and companion-app DEX inspection confirmed that the HTC NE40 is **not** JieLi RCSP over classic SPP (`00001101`).
+
+- **Chipset / Manufacturer ID:** Bluetrum Technology Co., Ltd (`0x0642`)
+- **Advertising 16-bit Service UUID:** `0000fdb3-0000-1000-8000-00805f9b34fb` (`0xFDB3`)
+- **Primary Control Service UUID:** `0000df97-0000-1000-8000-00805f9b34fb` (`0xDF97`)
+- **Write Characteristic:** `0000df98-0000-1000-8000-00805f9b34fb` (`0xDF98`)
+- **Notify Characteristic:** `0000df99-0000-1000-8000-00805f9b34fb` (`0xDF99`)
+- **Frame Format:** `[0x88, 0x88, CMD, DIR, LEN, ...PAYLOAD]` (`DIR=0x01` App->Buds, `0x02` Buds->App)
+- **Verified Live Battery Packet (`0xDF99`):** `88 88 01 02 04 00 3D 64 2E`
+  - `flags=0x00`, `left=61% (0x3D)`, `right=100% (0x64)`, `case=46% (0x2E)` (matched AuraIntelli UI)
+
+Implemented in `HtcNe40Protocol.kt`, `HtcNe40Buds.kt`, and `AndroidPlatform.kt` (`bleGatt`). Catalog support upgraded from `Support.Basic` to `Support.Battery` pending on-device verification of write payload enums for EQ (`0x06`), ANC (`0x07`), touch keys (`0x08`), and search (`0x0A`).

@@ -258,6 +258,14 @@ object DiagnosticsRunner {
             }
         }
 
+        if (state.hwRegistersSummary.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("### NE40 Decoded Hardware Registers")
+            sb.appendLine("- Nama Firmware: ${state.hwDeviceName.ifBlank { "-" }}")
+            sb.appendLine("- Classic MAC: ${state.hwClassicMac.ifBlank { "-" }}")
+            state.hwRegistersSummary.forEach { sb.appendLine("- `$it`") }
+        }
+
         if (state.nonBatteryLog.isNotEmpty()) {
             sb.appendLine()
             sb.appendLine("### NE40 Non-Battery HITs (Protocol Probe)")

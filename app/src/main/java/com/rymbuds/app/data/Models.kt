@@ -124,6 +124,13 @@ data class RymbudsState(
     val blePacketLog: List<String> = emptyList(),
     val nonBatteryLog: List<String> = emptyList(),
     val isProbing: Boolean = false,
+    val hwDeviceName: String = "",
+    val hwClassicMac: String = "",
+    val hwTouchRawHex: String = "",
+    val hwEqRaw: String = "",
+    val hwGameRaw: String = "",
+    val hwFindRaw: String = "",
+    val hwRegistersSummary: List<String> = emptyList(),
     val bleGattConnected: Boolean = false,
     val batterySourceNote: String = "Belum terbaca",
     val statusBanner: String? = null

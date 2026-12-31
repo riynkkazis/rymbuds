@@ -94,6 +94,20 @@ class HtcBluetoothManager(private val context: Context) {
     val bleGattConnected: StateFlow<Boolean> = _bleGattConnected.asStateFlow()
 
     private val _ne40Battery = MutableStateFlow<Ne40Battery?>(null)
+    private val _hwDeviceName = MutableStateFlow("")
+    val hwDeviceName: StateFlow<String> = _hwDeviceName.asStateFlow()
+    private val _hwClassicMac = MutableStateFlow("")
+    val hwClassicMac: StateFlow<String> = _hwClassicMac.asStateFlow()
+    private val _hwTouchRawHex = MutableStateFlow("")
+    val hwTouchRawHex: StateFlow<String> = _hwTouchRawHex.asStateFlow()
+    private val _hwEqRaw = MutableStateFlow("")
+    val hwEqRaw: StateFlow<String> = _hwEqRaw.asStateFlow()
+    private val _hwGameRaw = MutableStateFlow("")
+    val hwGameRaw: StateFlow<String> = _hwGameRaw.asStateFlow()
+    private val _hwFindRaw = MutableStateFlow("")
+    val hwFindRaw: StateFlow<String> = _hwFindRaw.asStateFlow()
+    private val _hwRegistersSummary = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val hwRegistersSummary: StateFlow<Map<Int, String>> = _hwRegistersSummary.asStateFlow()
     val ne40Battery: StateFlow<Ne40Battery?> = _ne40Battery.asStateFlow()
 
     private val _batteryLevel = MutableStateFlow<Int?>(null)
@@ -252,7 +266,12 @@ class HtcBluetoothManager(private val context: Context) {
     }
 
     private fun processNextNotification(gatt: BluetoothGatt) {
-        val nextChar = notifyQueue.removeFirstOrNull() ?: return
+        val nextChar = notifyQueue.removeFirstOrNull()
+        if (nextChar == null) {
+            // Both notify channels are ready -> auto-query real hardware state!
+            readAllNe40Registers()
+            return
+        }
         gatt.setCharacteristicNotification(nextChar, true)
         val cccd = nextChar.getDescriptor(CCCD_UUID)
         if (cccd != null) {
@@ -309,6 +328,37 @@ class HtcBluetoothManager(private val context: Context) {
             val caseLevel = (bytes[8].toInt() and 0xFF).coerceIn(0, 100)
             _ne40Battery.value = Ne40Battery(left, right, caseLevel, flag)
             _logMessage.value = "Baterai NE40: L $left% | Case $caseLevel% | R $right%"
+        } else if (uuid == DF99_RX_CHAR_UUID &&
+            bytes.size >= 5 &&
+            (bytes[0].toInt() and 0xFF) == 0x88 &&
+            (bytes[1].toInt() and 0xFF) == 0x88 &&
+            (bytes[3].toInt() and 0xFF) == 0x02
+        ) {
+            val cmd = bytes[2].toInt() and 0xFF
+            val payloadHex = bytes.drop(5).joinToString("-") { "%02X".format(it) }
+            val updatedMap = _hwRegistersSummary.value.toMutableMap()
+            updatedMap[cmd] = payloadHex
+            _hwRegistersSummary.value = updatedMap.toSortedMap()
+
+            when (cmd) {
+                0x04 -> _hwEqRaw.value = payloadHex
+                0x05 -> _hwTouchRawHex.value = payloadHex
+                0x06 -> _hwGameRaw.value = payloadHex
+                0x08 -> _hwFindRaw.value = payloadHex
+                0x0E -> {
+                    if (bytes.size >= 13) {
+                        val mac = bytes.slice(7..12).joinToString(":") { "%02X".format(it) }
+                        _hwClassicMac.value = mac
+                    }
+                }
+                0x10 -> {
+                    if (bytes.size > 6) {
+                        val nameBytes = bytes.slice(6 until bytes.size).toByteArray()
+                        val ascii = runCatching { String(nameBytes, Charsets.US_ASCII).trim() }.getOrDefault("")
+                        if (ascii.isNotBlank()) _hwDeviceName.value = ascii
+                    }
+                }
+            }
         }
     }
 
@@ -542,6 +592,29 @@ class HtcBluetoothManager(private val context: Context) {
         _logMessage.value = "Menghubungkan BLE ke $devName..."
     }
 
+
+
+    fun readAllNe40Registers() {
+        if (activeGatt == null || gattConnectedAddress == null) return
+        ioScope.launch {
+            val readCmds = listOf(0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x08, 0x09, 0x0B, 0x0E, 0x10)
+            for (cmd in readCmds) {
+                sendHexCommand("DF98", "88 88 %02X 01 00".format(cmd))
+                delay(180)
+            }
+            _logMessage.value = "Register hardware HTC NE40 diperbarui"
+        }
+    }
+
+    fun testWriteRegister(cmd: Int, value: Int, opcode: Int) {
+        val hex = "88 88 %02X %02X 01 %02X".format(cmd, opcode, value)
+        sendHexCommand("DF98", hex)
+        ioScope.launch {
+            delay(250)
+            // Read back immediately to verify if firmware accepted the write!
+            sendHexCommand("DF98", "88 88 %02X 01 00".format(cmd))
+        }
+    }
 
     fun startAutoProbe(targetChar: String) {
         if (activeGatt == null || gattConnectedAddress == null) {

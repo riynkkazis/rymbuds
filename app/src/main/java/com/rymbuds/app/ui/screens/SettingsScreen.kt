@@ -87,6 +87,103 @@ fun SettingsScreen(
             }
         }
 
+        // Decoded HTC NE40 Hardware Registers & WRITE Opcode Tester
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = SurfaceCard,
+            border = BorderStroke(1.dp, if (state.hwRegistersSummary.isNotEmpty()) CrimsonPrimary else BorderSubtle)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Register Hardware NE40",
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    TextButton(onClick = { vm.readAllNe40Registers() }) {
+                        Text("Refresh", color = CrimsonGlow, fontSize = 12.sp)
+                    }
+                }
+                if (state.hwDeviceName.isNotBlank() || state.hwClassicMac.isNotBlank()) {
+                    Text(
+                        text = "Nama: ${state.hwDeviceName.ifBlank { "-" }} • MAC: ${state.hwClassicMac.ifBlank { "-" }}",
+                        color = CrimsonGlow,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (state.hwTouchRawHex.isNotBlank()) {
+                    Text(
+                        text = "Touch Raw (0x05): ${state.hwTouchRawHex}",
+                        color = TextPrimary,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                if (state.hwRegistersSummary.isEmpty()) {
+                    Text(
+                        text = "Hubungkan BLE NE40 lalu tekan Refresh untuk membaca semua register.",
+                        color = TextSecondary,
+                        fontSize = 11.sp
+                    )
+                } else {
+                    state.hwRegistersSummary.forEach { row ->
+                        Text(row, color = TextSecondary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                    }
+                }
+                HorizontalDivider(color = BorderSubtle, thickness = 0.5.dp)
+                Text(
+                    text = "Uji Kirim WRITE (EQ 0x04 / Game 0x06 / Find 0x08)",
+                    color = TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = { vm.testWriteRegister(0x04, 0x02, 0x03) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
+                    ) { Text("EQ (OP 03)", fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = { vm.testWriteRegister(0x06, 0x01, 0x03) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, CrimsonPrimary)
+                    ) { Text("Game ON", color = TextPrimary, fontSize = 10.sp) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { vm.testWriteRegister(0x08, 0x01, 0x03) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, CrimsonPrimary)
+                    ) { Text("Find L", color = TextPrimary, fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = { vm.testWriteRegister(0x08, 0x02, 0x03) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, CrimsonPrimary)
+                    ) { Text("Find R", color = TextPrimary, fontSize = 10.sp) }
+                    OutlinedButton(
+                        onClick = { vm.testWriteRegister(0x08, 0x00, 0x03) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, BorderSubtle)
+                    ) { Text("Stop", color = TextSecondary, fontSize = 10.sp) }
+                }
+            }
+        }
+
         // Find My Earbuds Radar Card
         Surface(
             modifier = Modifier.fillMaxWidth(),

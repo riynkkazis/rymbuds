@@ -84,6 +84,30 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         viewModelScope.launch {
+            btManager.hwDeviceName.collect { v -> _state.update { it.copy(hwDeviceName = v) } }
+        }
+        viewModelScope.launch {
+            btManager.hwClassicMac.collect { v -> _state.update { it.copy(hwClassicMac = v) } }
+        }
+        viewModelScope.launch {
+            btManager.hwTouchRawHex.collect { v -> _state.update { it.copy(hwTouchRawHex = v) } }
+        }
+        viewModelScope.launch {
+            btManager.hwEqRaw.collect { v -> _state.update { it.copy(hwEqRaw = v) } }
+        }
+        viewModelScope.launch {
+            btManager.hwGameRaw.collect { v -> _state.update { it.copy(hwGameRaw = v) } }
+        }
+        viewModelScope.launch {
+            btManager.hwFindRaw.collect { v -> _state.update { it.copy(hwFindRaw = v) } }
+        }
+        viewModelScope.launch {
+            btManager.hwRegistersSummary.collect { map ->
+                val list = map.entries.map { (k, v) -> "CMD 0x%02X => %s".format(k, v) }
+                _state.update { it.copy(hwRegistersSummary = list) }
+            }
+        }
+        viewModelScope.launch {
             btManager.isProbing.collect { probing ->
                 _state.update { it.copy(isProbing = probing) }
             }
@@ -198,6 +222,8 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
     fun sendHexCommand(targetChar: String, hexString: String) = btManager.sendHexCommand(targetChar, hexString)
     fun startAutoProbe(targetChar: String) = btManager.startAutoProbe(targetChar)
     fun stopAutoProbe() = btManager.stopAutoProbe()
+    fun readAllNe40Registers() = btManager.readAllNe40Registers()
+    fun testWriteRegister(cmd: Int, value: Int, opcode: Int) = btManager.testWriteRegister(cmd, value, opcode)
     fun stopBluetoothScan() = btManager.stopScan()
     fun connectDevice(device: ScannedBluetoothDevice) {
         _state.update { it.copy(isConnecting = true, statusBanner = "Menghubungkan ke ${device.name}...") }

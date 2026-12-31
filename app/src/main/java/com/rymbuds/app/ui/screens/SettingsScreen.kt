@@ -12,9 +12,10 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +31,9 @@ fun SettingsScreen(
     onRequestBtPermission: () -> Unit,
     onOpenReportProblem: () -> Unit
 ) {
+    var hexInput by remember { mutableStateOf("") }
+    var targetChar by remember { mutableStateOf("DF98") }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -43,6 +47,45 @@ fun SettingsScreen(
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
+
+        // Direct 1-Tap Connect to real HTC NE40 BLE Telemetry
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = SurfaceCard,
+            border = BorderStroke(1.dp, if (state.bleGattConnected) CrimsonGlow else CrimsonPrimary)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = if (state.bleGattConnected)
+                        "BLE Telemetri NE40: TERHUBUNG ✅"
+                    else
+                        "Koneksi BLE Telemetri HTC NE40",
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+                Text(
+                    text = "MAC BLE: 61:40:01:00:16:EF • Service 0xDF97 (baterai L/R/Case asli) & 6e40fc00",
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        onRequestBtPermission()
+                        vm.connectKnownNe40Ble()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
+                ) {
+                    Text("Hubungkan Baterai & Telemetri NE40 (BLE)")
+                }
+            }
+        }
 
         // Find My Earbuds Radar Card
         Surface(
@@ -89,6 +132,70 @@ fun SettingsScreen(
             }
         }
 
+        // Live BLE Hex Console (0xDF98 / 0xDF99 & 6e40fc20 / 6e40fc21)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = SurfaceCard,
+            border = BorderStroke(1.dp, BorderSubtle)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Konsol Hex BLE NE40 (Live RX/TX)", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("DF98", "FC20").forEach { ch ->
+                        FilterChip(
+                            selected = targetChar == ch,
+                            onClick = { targetChar = ch },
+                            label = { Text("TX $ch", fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CrimsonSoft,
+                                selectedLabelColor = CrimsonGlow
+                            )
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = hexInput,
+                        onValueChange = { hexInput = it },
+                        placeholder = { Text("88 88 01 02 ...", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = CrimsonPrimary,
+                            unfocusedBorderColor = BorderSubtle
+                        )
+                    )
+                    Button(
+                        onClick = { vm.sendHexCommand(targetChar, hexInput) },
+                        colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Kirim", fontSize = 12.sp)
+                    }
+                }
+                if (state.blePacketLog.isEmpty()) {
+                    Text("Belum ada paket hex diterima.", color = TextSecondary, fontSize = 11.sp)
+                } else {
+                    state.blePacketLog.takeLast(10).forEach { line ->
+                        Text(
+                            text = line,
+                            color = if (line.startsWith("RX [DF99]")) CrimsonGlow else TextSecondary,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+        }
+
         // Bluetooth Scanner
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -108,9 +215,8 @@ fun SettingsScreen(
                     Text("Pindai Perangkat", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Button(
                         onClick = {
-                            if (state.isScanning) {
-                                vm.stopBluetoothScan()
-                            } else {
+                            if (state.isScanning) vm.stopBluetoothScan()
+                            else {
                                 onRequestBtPermission()
                                 vm.startBluetoothScan()
                             }
@@ -124,46 +230,31 @@ fun SettingsScreen(
                     }
                 }
 
-                if (state.discoveredDevices.isEmpty()) {
-                    Text(
-                        text = "Belum ada perangkat terdeteksi. Pastikan HTC NE40 terbuka dan Bluetooth aktif.",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                } else {
-                    state.discoveredDevices.forEach { dev ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { vm.connectDevice(dev) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = SurfaceElevated,
-                            border = BorderStroke(
-                                1.dp,
-                                if (dev.isLikelyNe40) CrimsonPrimary else BorderSubtle
-                            )
+                state.discoveredDevices.forEach { dev ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { vm.connectDevice(dev) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = SurfaceElevated,
+                        border = BorderStroke(1.dp, if (dev.isLikelyNe40) CrimsonPrimary else BorderSubtle)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Headphones,
-                                    contentDescription = null,
-                                    tint = if (dev.isLikelyNe40) CrimsonGlow else TextSecondary
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(dev.name, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                    Text(
-                                        "${dev.address}${if (dev.isBonded) " • Paired" else ""}",
-                                        color = TextSecondary,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                if (dev.isLikelyNe40) {
-                                    Text("NE40", color = CrimsonGlow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
+                            Icon(
+                                Icons.Default.Headphones,
+                                contentDescription = null,
+                                tint = if (dev.isLikelyNe40) CrimsonGlow else TextSecondary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(dev.name, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(dev.address, color = TextSecondary, fontSize = 11.sp)
+                            }
+                            if (dev.isLikelyNe40) {
+                                Text("NE40", color = CrimsonGlow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -185,141 +276,14 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.BugReport,
-                    contentDescription = null,
-                    tint = CrimsonGlow,
-                    modifier = Modifier.size(28.dp)
-                )
+                Icon(Icons.Default.BugReport, contentDescription = null, tint = CrimsonGlow, modifier = Modifier.size(28.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Report a Problem & Diagnostik",
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        text = "Pindai masalah, lihat crash log, salin laporan, atau kirim langsung ke GitHub Issue",
-                        color = TextSecondary,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        }
-
-        // Device Specs & Info
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = SurfaceCard,
-            border = BorderStroke(1.dp, BorderSubtle)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text("Info Perangkat", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                InfoRow("Model", "HTC NE40 Smart TWS")
-                InfoRow("Driver", "13mm Hi-Fi")
-                InfoRow("Codec", state.codecLabel)
-                InfoRow("Ketahanan Air", "IPX5 Splash & Sweat")
-                InfoRow("Kapasitas Case", "400 mAh (~48 jam total)")
-                InfoRow("Firmware", state.firmwareVersion)
-                InfoRow("MAC Address", state.connectedDeviceAddress.ifBlank { "-" })
-            }
-        }
-
-        // Classic BT / SDP UUID Inspector & SPP Probe
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = SurfaceCard,
-            border = BorderStroke(1.dp, BorderSubtle)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Classic BT / SDP Inspector & SPP", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { vm.refreshClassicUuids() },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, CrimsonPrimary)
-                    ) {
-                        Text("Baca UUID", color = TextPrimary, fontSize = 12.sp)
-                    }
-                    Button(
-                        onClick = { vm.probeSppChannel() },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
-                    ) {
-                        Text("Probe SPP", fontSize = 12.sp)
-                    }
-                }
-                if (state.classicUuids.isEmpty()) {
-                    Text(
-                        text = "Belum ada UUID Classic BT terbaca. Hubungkan HTC NE40 lalu tap 'Baca UUID'.",
-                        color = TextSecondary,
-                        fontSize = 11.sp
-                    )
-                } else {
-                    state.classicUuids.forEach { uuid ->
-                        Text(uuid, color = CrimsonGlow, fontSize = 10.sp)
-                    }
-                }
-                if (state.sppPacketLog.isNotEmpty()) {
-                    Text("Log Probe SPP:", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    state.sppPacketLog.forEach { line ->
-                        Text(line, color = TextSecondary, fontSize = 10.sp)
-                    }
-                }
-            }
-        }
-
-        // BLE GATT Inspector
-        if (state.gattServices.isNotEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = SurfaceCard,
-                border = BorderStroke(1.dp, BorderSubtle)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("BLE / GATT Inspector", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    state.gattServices.forEach { svc ->
-                        Text(svc.uuid, color = CrimsonGlow, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        svc.characteristics.forEach { ch ->
-                            Text(
-                                "  └ ${ch.uuid} [${ch.properties}]",
-                                color = TextSecondary,
-                                fontSize = 10.sp
-                            )
-                        }
-                    }
+                    Text("Report a Problem & Diagnostik", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Termasuk log paket hex BLE NE40 untuk pemetaan perintah lanjutan", color = TextSecondary, fontSize = 11.sp)
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, color = TextSecondary, fontSize = 13.sp)
-        Text(value, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

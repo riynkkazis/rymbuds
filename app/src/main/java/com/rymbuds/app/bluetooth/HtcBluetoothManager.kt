@@ -23,10 +23,34 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+data class Ne40Battery(
+    val left: Int,
+    val right: Int,
+    val caseLevel: Int,
+    val statusFlag: Int
+)
+
 @SuppressLint("MissingPermission")
 class HtcBluetoothManager(private val context: Context) {
 
     companion object {
+        // Real HTC NE40 BLE MAC discovered via nRF Connect
+        const val KNOWN_NE40_BLE_MAC = "61:40:01:00:16:EF"
+
+        // CCCD descriptor for enabling BLE notifications
+        val CCCD_UUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+        // Service 0xDF97 (Primary HTC NE40 Telemetry & Battery: 88-88-01-02-04-XX-L-R-C)
+        val DF97_SERVICE_UUID: UUID = UUID.fromString("0000df97-0000-1000-8000-00805f9b34fb")
+        val DF98_TX_CHAR_UUID: UUID = UUID.fromString("0000df98-0000-1000-8000-00805f9b34fb")
+        val DF99_RX_CHAR_UUID: UUID = UUID.fromString("0000df99-0000-1000-8000-00805f9b34fb")
+
+        // Service 6e40fc00-... (Nordic-style UART vendor control channel)
+        val UART_SERVICE_UUID: UUID = UUID.fromString("6e40fc00-b5a3-f393-e0a9-e50e24dcca9e")
+        val UART_TX_CHAR_UUID: UUID = UUID.fromString("6e40fc20-b5a3-f393-e0a9-e50e24dcca9e")
+        val UART_RX_CHAR_UUID: UUID = UUID.fromString("6e40fc21-b5a3-f393-e0a9-e50e24dcca9e")
+
+        // Standard Battery & SPP
         val BATTERY_SERVICE_UUID: UUID = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
         val BATTERY_LEVEL_CHAR_UUID: UUID = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805f9b34fb")
@@ -52,8 +76,17 @@ class HtcBluetoothManager(private val context: Context) {
     private val _sppPacketLog = MutableStateFlow<List<String>>(emptyList())
     val sppPacketLog: StateFlow<List<String>> = _sppPacketLog.asStateFlow()
 
+    private val _blePacketLog = MutableStateFlow<List<String>>(emptyList())
+    val blePacketLog: StateFlow<List<String>> = _blePacketLog.asStateFlow()
+
     private val _connectedDevice = MutableStateFlow<ScannedBluetoothDevice?>(null)
     val connectedDevice: StateFlow<ScannedBluetoothDevice?> = _connectedDevice.asStateFlow()
+
+    private val _bleGattConnected = MutableStateFlow(false)
+    val bleGattConnected: StateFlow<Boolean> = _bleGattConnected.asStateFlow()
+
+    private val _ne40Battery = MutableStateFlow<Ne40Battery?>(null)
+    val ne40Battery: StateFlow<Ne40Battery?> = _ne40Battery.asStateFlow()
 
     private val _batteryLevel = MutableStateFlow<Int?>(null)
     val batteryLevel: StateFlow<Int?> = _batteryLevel.asStateFlow()
@@ -65,24 +98,41 @@ class HtcBluetoothManager(private val context: Context) {
     private var gattConnectingAddress: String? = null
     private var gattConnectedAddress: String? = null
     private var receiverRegistered = false
+    private var autoConnectTriggered = false
 
+    // Queue for sequential CCCD notification enabling
+    private val notifyQueue = ArrayDeque<BluetoothGattCharacteristic>()
     private val foundMap = LinkedHashMap<String, ScannedBluetoothDevice>()
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val device = result.device ?: return
-            val name = runCatching { device.name }.getOrNull() ?: return
+            val addr = device.address
+            val name = runCatching { device.name }.getOrNull()
+                ?: result.scanRecord?.deviceName
+                ?: if (addr.equals(KNOWN_NE40_BLE_MAC, ignoreCase = true)) "HTC NE40 NAME" else return
             if (name.isBlank()) return
-            val likelyNe40 = name.contains("NE40", ignoreCase = true) ||
+
+            val likelyNe40 = addr.equals(KNOWN_NE40_BLE_MAC, ignoreCase = true) ||
+                name.contains("NE40", ignoreCase = true) ||
                 name.contains("HTC", ignoreCase = true)
-            foundMap[device.address] = ScannedBluetoothDevice(
+
+            foundMap[addr] = ScannedBluetoothDevice(
                 name = name,
-                address = device.address,
+                address = addr,
                 rssi = result.rssi,
                 isBonded = device.bondState == BluetoothDevice.BOND_BONDED,
                 isLikelyNe40 = likelyNe40
             )
             emitSortedDevices()
+
+            // Auto-connect immediately to HTC NE40 BLE endpoint when found!
+            if (likelyNe40 && !autoConnectTriggered && gattConnectedAddress == null &&
+                (addr.equals(KNOWN_NE40_BLE_MAC, true) || name.contains("NE40 NAME", true))
+            ) {
+                autoConnectTriggered = true
+                connectGatt(addr)
+            }
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -99,25 +149,28 @@ class HtcBluetoothManager(private val context: Context) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     gattConnectingAddress = null
                     gattConnectedAddress = device.address
+                    _bleGattConnected.value = true
                     _connectedDevice.value = ScannedBluetoothDevice(
                         name = name,
                         address = device.address,
                         isBonded = device.bondState == BluetoothDevice.BOND_BONDED,
-                        isLikelyNe40 = name.contains("NE40", true) || name.contains("HTC", true)
+                        isLikelyNe40 = true
                     )
-                    _batteryLevel.value = readReflectionBattery(device) ?: _batteryLevel.value
-                    _logMessage.value = "Terhubung via GATT ke $name (status=$status)"
+                    appendBleLog("GATT CONNECTED: $name (${device.address})")
+                    _logMessage.value = "BLE terhubung ke $name"
                     gatt.discoverServices()
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     gattConnectingAddress = null
                     gattConnectedAddress = null
+                    _bleGattConnected.value = false
                     _gattServices.value = emptyList()
+                    notifyQueue.clear()
+                    appendBleLog("GATT DISCONNECTED (status=$status)")
                     if (isDeviceConnectedReflection(device)) {
-                        _logMessage.value = "GATT terputus (status=$status), audio Classic BT $name tetap aktif"
+                        _logMessage.value = "BLE terputus, audio Classic BT tetap aktif"
                     } else {
-                        _connectedDevice.value = null
-                        _logMessage.value = "Koneksi GATT terputus (status=$status)"
+                        _logMessage.value = "Koneksi BLE terputus (status=$status)"
                     }
                 }
             }
@@ -135,12 +188,46 @@ class HtcBluetoothManager(private val context: Context) {
                 BleServiceInfo(service.uuid.toString(), chars)
             }
             _gattServices.value = list
+            appendBleLog("Ditemukan ${list.size} GATT service")
 
-            val batteryChar = gatt.getService(BATTERY_SERVICE_UUID)
-                ?.getCharacteristic(BATTERY_LEVEL_CHAR_UUID)
-            if (batteryChar != null) {
-                gatt.readCharacteristic(batteryChar)
+            // Queue BOTH real HTC NE40 notify characteristics sequentially!
+            notifyQueue.clear()
+            gatt.getService(DF97_SERVICE_UUID)?.getCharacteristic(DF99_RX_CHAR_UUID)?.let {
+                notifyQueue.addLast(it)
             }
+            gatt.getService(UART_SERVICE_UUID)?.getCharacteristic(UART_RX_CHAR_UUID)?.let {
+                notifyQueue.addLast(it)
+            }
+            processNextNotification(gatt)
+        }
+
+        override fun onDescriptorWrite(
+            gatt: BluetoothGatt,
+            descriptor: BluetoothGattDescriptor,
+            status: Int
+        ) {
+            val shortUuid = descriptor.characteristic.uuid.toString().take(8)
+            appendBleLog("NOTIFY ON [$shortUuid] (status=$status)")
+            processNextNotification(gatt)
+        }
+
+        // Android 13+ (API 33+)
+        override fun onCharacteristicChanged(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            value: ByteArray
+        ) {
+            handleIncomingPacket(characteristic.uuid, value)
+        }
+
+        // Legacy (< API 33)
+        @Deprecated("Deprecated in API 33")
+        override fun onCharacteristicChanged(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic
+        ) {
+            val value = characteristic.value ?: return
+            handleIncomingPacket(characteristic.uuid, value)
         }
 
         @Deprecated("Deprecated in API 33")
@@ -149,15 +236,101 @@ class HtcBluetoothManager(private val context: Context) {
             characteristic: BluetoothGattCharacteristic,
             status: Int
         ) {
-            if (status == BluetoothGatt.GATT_SUCCESS &&
-                characteristic.uuid == BATTERY_LEVEL_CHAR_UUID
-            ) {
-                val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
-                if (value in 0..100) {
-                    _batteryLevel.value = value
-                }
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                val value = characteristic.value ?: return
+                handleIncomingPacket(characteristic.uuid, value)
             }
         }
+    }
+
+    private fun processNextNotification(gatt: BluetoothGatt) {
+        val nextChar = notifyQueue.removeFirstOrNull() ?: return
+        gatt.setCharacteristicNotification(nextChar, true)
+        val cccd = nextChar.getDescriptor(CCCD_UUID)
+        if (cccd != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                gatt.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+            } else {
+                @Suppress("DEPRECATION")
+                cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                @Suppress("DEPRECATION")
+                gatt.writeDescriptor(cccd)
+            }
+        } else {
+            processNextNotification(gatt)
+        }
+    }
+
+    private fun handleIncomingPacket(uuid: UUID, bytes: ByteArray) {
+        val hex = bytes.joinToString("-") { "%02X".format(it) }
+        val tag = when (uuid) {
+            DF99_RX_CHAR_UUID -> "DF99"
+            UART_RX_CHAR_UUID -> "FC21"
+            else -> uuid.toString().take(8)
+        }
+        appendBleLog("RX [$tag]: $hex")
+
+        // Real HTC NE40 Battery Telemetry Frame:
+        // Header: 88 88 01 02 04 <status> <LEFT> <RIGHT> <CASE>
+        // Confirmed on hardware: 88-88-01-02-04-00-4C-51-2E => L=76%, R=81%, Case=46%
+        if (uuid == DF99_RX_CHAR_UUID &&
+            bytes.size >= 9 &&
+            (bytes[0].toInt() and 0xFF) == 0x88 &&
+            (bytes[1].toInt() and 0xFF) == 0x88 &&
+            (bytes[2].toInt() and 0xFF) == 0x01 &&
+            (bytes[3].toInt() and 0xFF) == 0x02 &&
+            (bytes[4].toInt() and 0xFF) == 0x04
+        ) {
+            val flag = bytes[5].toInt() and 0xFF
+            val left = (bytes[6].toInt() and 0xFF).coerceIn(0, 100)
+            val right = (bytes[7].toInt() and 0xFF).coerceIn(0, 100)
+            val caseLevel = (bytes[8].toInt() and 0xFF).coerceIn(0, 100)
+            _ne40Battery.value = Ne40Battery(left, right, caseLevel, flag)
+            _logMessage.value = "Baterai NE40: L $left% | Case $caseLevel% | R $right%"
+        }
+    }
+
+    fun sendHexCommand(targetChar: String, hexString: String) {
+        val gatt = activeGatt
+        if (gatt == null || gattConnectedAddress == null) {
+            _logMessage.value = "BLE HTC NE40 belum terhubung"
+            return
+        }
+        val clean = hexString.replace(Regex("[^0-9A-Fa-f]"), "")
+        if (clean.isEmpty() || clean.length % 2 != 0) {
+            _logMessage.value = "Format hex tidak valid (contoh: 88 88 01 02)"
+            return
+        }
+        val bytes = ByteArray(clean.length / 2) { i ->
+            clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        }
+        val (serviceUuid, charUuid) = if (targetChar == "DF98") {
+            DF97_SERVICE_UUID to DF98_TX_CHAR_UUID
+        } else {
+            UART_SERVICE_UUID to UART_TX_CHAR_UUID
+        }
+        val ch = gatt.getService(serviceUuid)?.getCharacteristic(charUuid)
+        if (ch == null) {
+            _logMessage.value = "Characteristic $targetChar tidak ditemukan"
+            return
+        }
+        val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            gatt.writeCharacteristic(ch, bytes, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) ==
+                BluetoothStatusCodes.SUCCESS
+        } else {
+            @Suppress("DEPRECATION")
+            ch.value = bytes
+            @Suppress("DEPRECATION")
+            ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            @Suppress("DEPRECATION")
+            gatt.writeCharacteristic(ch)
+        }
+        val formatted = bytes.joinToString("-") { "%02X".format(it) }
+        appendBleLog("TX [$targetChar] (${if (ok) "OK" else "FAIL"}): $formatted")
+    }
+
+    private fun appendBleLog(line: String) {
+        _blePacketLog.value = (_blePacketLog.value + line).takeLast(30)
     }
 
     private val btReceiver = object : BroadcastReceiver() {
@@ -176,9 +349,11 @@ class HtcBluetoothManager(private val context: Context) {
                         refreshBondedAndCheckConnected()
                     } else if (state == BluetoothAdapter.STATE_OFF) {
                         _connectedDevice.value = null
+                        _bleGattConnected.value = false
                         _gattServices.value = emptyList()
                         gattConnectingAddress = null
                         gattConnectedAddress = null
+                        autoConnectTriggered = false
                         _logMessage.value = "Bluetooth dimatikan"
                     }
                 }
@@ -192,7 +367,6 @@ class HtcBluetoothManager(private val context: Context) {
                     if (parcels != null && parcels.isNotEmpty()) {
                         val list = parcels.map { it.uuid.toString() }.distinct().sorted()
                         _classicUuids.value = list
-                        _logMessage.value = "Ditemukan ${list.size} UUID Classic BT/SDP"
                     }
                 }
                 BluetoothDevice.ACTION_ACL_CONNECTED -> {
@@ -207,22 +381,19 @@ class HtcBluetoothManager(private val context: Context) {
                             )
                             _batteryLevel.value = readReflectionBattery(it) ?: _batteryLevel.value
                             loadCachedUuids(it)
-                            runCatching { it.fetchUuidsWithSdp() }
-                            _logMessage.value = "$name terhubung (Classic BT)"
+                            _logMessage.value = "$name terhubung"
                         }
                     }
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                    if (device?.address == _connectedDevice.value?.address) {
+                    if (device?.address == _connectedDevice.value?.address && !_bleGattConnected.value) {
                         _connectedDevice.value = null
-                        gattConnectedAddress = null
-                        gattConnectingAddress = null
                         _logMessage.value = "Headset terputus"
                     }
                 }
                 "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" -> {
                     val level = intent.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1)
-                    if (level in 0..100 && device?.address == _connectedDevice.value?.address) {
+                    if (level in 0..100 && _ne40Battery.value == null) {
                         _batteryLevel.value = level
                     }
                 }
@@ -266,6 +437,16 @@ class HtcBluetoothManager(private val context: Context) {
     fun refreshBondedAndCheckConnected() {
         val btAdapter = adapter ?: return
         if (!btAdapter.isEnabled) return
+        // Always include the known HTC NE40 BLE endpoint at the top for 1-tap connect
+        foundMap.putIfAbsent(
+            KNOWN_NE40_BLE_MAC,
+            ScannedBluetoothDevice(
+                name = "HTC NE40 NAME (BLE)",
+                address = KNOWN_NE40_BLE_MAC,
+                isBonded = false,
+                isLikelyNe40 = true
+            )
+        )
         val bonded = runCatching { btAdapter.bondedDevices }.getOrNull().orEmpty()
         bonded.forEach { dev ->
             val name = runCatching { dev.name }.getOrNull() ?: return@forEach
@@ -280,7 +461,6 @@ class HtcBluetoothManager(private val context: Context) {
                 _connectedDevice.value = foundMap[dev.address]
                 _batteryLevel.value = readReflectionBattery(dev) ?: _batteryLevel.value
                 loadCachedUuids(dev)
-                runCatching { dev.fetchUuidsWithSdp() }
             }
         }
         emitSortedDevices()
@@ -292,6 +472,7 @@ class HtcBluetoothManager(private val context: Context) {
             _logMessage.value = "Bluetooth belum aktif"
             return
         }
+        autoConnectTriggered = false
         refreshBondedAndCheckConnected()
         runCatching {
             scanner.startScan(scanCallback)
@@ -308,98 +489,63 @@ class HtcBluetoothManager(private val context: Context) {
         _isScanning.value = false
     }
 
+    fun connectKnownNe40Ble() {
+        connectGatt(KNOWN_NE40_BLE_MAC)
+    }
+
     fun connectGatt(address: String) {
         if (!isBluetoothEnabled()) {
             _logMessage.value = "Nyalakan Bluetooth terlebih dahulu"
             return
         }
         if (gattConnectingAddress == address || gattConnectedAddress == address) {
-            _logMessage.value = "Sudah dalam proses / terhubung ke perangkat ini"
+            _logMessage.value = "Sudah dalam proses / terhubung ke $address"
             return
         }
         val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull() ?: return
-        val devName = runCatching { device.name }.getOrNull() ?: address
+        val devName = runCatching { device.name }.getOrNull()
+            ?: if (address.equals(KNOWN_NE40_BLE_MAC, true)) "HTC NE40 NAME" else address
         stopScan()
-
-        loadCachedUuids(device)
-        runCatching { device.fetchUuidsWithSdp() }
-
-        if (isDeviceConnectedReflection(device)) {
-            _connectedDevice.value = ScannedBluetoothDevice(
-                name = devName,
-                address = device.address,
-                isBonded = device.bondState == BluetoothDevice.BOND_BONDED,
-                isLikelyNe40 = devName.contains("NE40", true) || devName.contains("HTC", true)
-            )
-            _batteryLevel.value = readReflectionBattery(device) ?: _batteryLevel.value
-        }
 
         activeGatt?.close()
         gattConnectingAddress = address
-        // Gunakan TRANSPORT_AUTO untuk TWS dual-mode (Classic + BLE)
-        activeGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_AUTO)
-        _logMessage.value = "Menghubungkan ke $devName (AUTO + SDP)..."
+        val transport = if (address.equals(KNOWN_NE40_BLE_MAC, true)) {
+            BluetoothDevice.TRANSPORT_LE
+        } else {
+            BluetoothDevice.TRANSPORT_AUTO
+        }
+        activeGatt = device.connectGatt(context, false, gattCallback, transport)
+        appendBleLog("CONNECTING to $devName ($address)")
+        _logMessage.value = "Menghubungkan BLE ke $devName..."
     }
 
     fun refreshClassicUuids() {
         val addr = _connectedDevice.value?.address ?: return
         val device = runCatching { adapter?.getRemoteDevice(addr) }.getOrNull() ?: return
         loadCachedUuids(device)
-        val ok = runCatching { device.fetchUuidsWithSdp() }.getOrDefault(false)
-        _logMessage.value = if (ok) "Memindai UUID Classic BT/SDP..." else "Gagal memulai SDP scan"
+        runCatching { device.fetchUuidsWithSdp() }
     }
 
     fun probeSppChannel() {
-        val addr = _connectedDevice.value?.address
-        if (addr.isNullOrBlank()) {
-            _logMessage.value = "Belum ada perangkat terhubung untuk probe SPP"
-            return
-        }
+        val addr = _connectedDevice.value?.address ?: return
         val device = runCatching { adapter?.getRemoteDevice(addr) }.getOrNull() ?: return
         ioScope.launch {
-            appendSppLog("Mencoba RFCOMM SPP ke $addr...")
-            val socket = runCatching {
-                device.createRfcommSocketToServiceRecord(SPP_UUID)
-            }.getOrNull()
-            if (socket == null) {
-                appendSppLog("Gagal membuat socket SPP")
-                return@launch
-            }
+            _sppPacketLog.value = (_sppPacketLog.value + "Mencoba RFCOMM SPP ke $addr...").takeLast(12)
+            val socket = runCatching { device.createRfcommSocketToServiceRecord(SPP_UUID) }.getOrNull() ?: return@launch
             try {
                 socket.connect()
-                appendSppLog("SPP terhubung! Menunggu data awal (3 detik)...")
-                val input = socket.inputStream
-                val buf = ByteArray(128)
-                val end = System.currentTimeMillis() + 3000
-                while (System.currentTimeMillis() < end) {
-                    if (input.available() > 0) {
-                        val n = input.read(buf)
-                        if (n > 0) {
-                            val hex = buf.take(n).joinToString(" ") { "%02X".format(it) }
-                            appendSppLog("RX ($n B): $hex")
-                        }
-                    }
-                    Thread.sleep(150)
-                }
-                appendSppLog("Probe selesai.")
+                _sppPacketLog.value = (_sppPacketLog.value + "SPP terhubung!").takeLast(12)
             } catch (e: Exception) {
-                appendSppLog("SPP error: ${e.message}")
+                _sppPacketLog.value = (_sppPacketLog.value + "SPP error: ${e.message}").takeLast(12)
             } finally {
                 runCatching { socket.close() }
             }
         }
     }
 
-    private fun appendSppLog(line: String) {
-        _sppPacketLog.value = (_sppPacketLog.value + line).takeLast(12)
-        _logMessage.value = line
-    }
-
     private fun loadCachedUuids(device: BluetoothDevice) {
         val cached = runCatching { device.uuids }.getOrNull()?.map { it.uuid.toString() }?.distinct()?.sorted()
-        if (!cached.isNullOrEmpty()) {
-            _classicUuids.value = cached
-        }
+        if (!cached.isNullOrEmpty()) _classicUuids.value = cached
     }
 
     fun disconnect() {
@@ -408,15 +554,18 @@ class HtcBluetoothManager(private val context: Context) {
         activeGatt = null
         gattConnectingAddress = null
         gattConnectedAddress = null
+        _bleGattConnected.value = false
         _connectedDevice.value = null
         _gattServices.value = emptyList()
-        _classicUuids.value = emptyList()
+        _ne40Battery.value = null
+        autoConnectTriggered = false
         _logMessage.value = "Koneksi diputus"
     }
 
     private fun emitSortedDevices() {
         _devices.value = foundMap.values.sortedWith(
-            compareByDescending<ScannedBluetoothDevice> { it.isLikelyNe40 }
+            compareByDescending<ScannedBluetoothDevice> { it.address.equals(KNOWN_NE40_BLE_MAC, true) }
+                .thenByDescending { it.isLikelyNe40 }
                 .thenByDescending { it.isBonded }
                 .thenByDescending { it.rssi }
         )

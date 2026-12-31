@@ -175,22 +175,6 @@ object DiagnosticsRunner {
         }
 
         // 8. Previous Crash Check
-        if (state.classicUuids.isNotEmpty()) {
-            sb.appendLine()
-            sb.appendLine("### Classic BT / SDP UUIDs")
-            state.classicUuids.forEach { uuid ->
-                sb.appendLine("- `$uuid`")
-            }
-        }
-
-        if (state.sppPacketLog.isNotEmpty()) {
-            sb.appendLine()
-            sb.appendLine("### RFCOMM SPP Probe Log")
-            sb.appendLine("```")
-            state.sppPacketLog.forEach { sb.appendLine(it) }
-            sb.appendLine("```")
-        }
-
         val lastCrash = ProblemLogRecorder.getLastCrash(context)
         if (lastCrash != null) {
             checks += DiagnosticCheck(
@@ -272,6 +256,14 @@ object DiagnosticsRunner {
             state.classicUuids.forEach { uuid ->
                 sb.appendLine("- `$uuid`")
             }
+        }
+
+        if (state.blePacketLog.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("### HTC NE40 BLE Hex Packet Log")
+            sb.appendLine("```")
+            state.blePacketLog.forEach { sb.appendLine(it) }
+            sb.appendLine("```")
         }
 
         if (state.sppPacketLog.isNotEmpty()) {

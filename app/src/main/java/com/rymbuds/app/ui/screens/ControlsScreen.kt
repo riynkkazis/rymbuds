@@ -1,7 +1,5 @@
 package com.rymbuds.app.ui.screens
 
-import android.content.Intent
-import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -11,13 +9,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +24,6 @@ import com.rymbuds.app.viewmodel.RymbudsViewModel
 
 @Composable
 fun ControlsScreen(state: RymbudsState, vm: RymbudsViewModel) {
-    val context = LocalContext.current
     val wallpaperPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -51,40 +46,67 @@ fun ControlsScreen(state: RymbudsState, vm: RymbudsViewModel) {
             fontWeight = FontWeight.Bold
         )
 
-        // Touch Control Customization
+        // Touch Control Customization matching HTC NE40 (1x, 2x, 3x, 4x)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             color = SurfaceCard,
-            border = BorderStroke(1.dp, BorderSubtle)
+            border = BorderStroke(1.dp, if (state.gameModeEnabled) CrimsonPrimary else BorderSubtle)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Kustomisasi Tap HTC NE40",
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    Text(
+                        text = if (state.gameModeEnabled) "Game Mode ON" else "Standar",
+                        color = if (state.gameModeEnabled) CrimsonGlow else TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Text(
-                    text = "Kustomisasi Gestur Sentuh",
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
+                    text = "Bawaan HTC NE40: 1× Play/Pause, 2× Prev/Next, 3× Opsional, Long Tap Nonaktif (otomatis ke Game Mode saat aktif).",
+                    color = TextSecondary,
+                    fontSize = 11.sp
                 )
-                TouchRow("Double-Tap Kiri (L)", state.touchMapping.leftDoubleTap) {
+                Spacer(modifier = Modifier.height(2.dp))
+                TouchRow("1× Tap Kiri (L)", state.touchMapping.leftSingleTap) {
+                    vm.updateTouchMapping(state.touchMapping.copy(leftSingleTap = it))
+                }
+                TouchRow("1× Tap Kanan (R)", state.touchMapping.rightSingleTap) {
+                    vm.updateTouchMapping(state.touchMapping.copy(rightSingleTap = it))
+                }
+                HorizontalDivider(color = BorderSubtle, thickness = 0.5.dp)
+                TouchRow("2× Tap Kiri (L)", state.touchMapping.leftDoubleTap) {
                     vm.updateTouchMapping(state.touchMapping.copy(leftDoubleTap = it))
                 }
-                TouchRow("Double-Tap Kanan (R)", state.touchMapping.rightDoubleTap) {
+                TouchRow("2× Tap Kanan (R)", state.touchMapping.rightDoubleTap) {
                     vm.updateTouchMapping(state.touchMapping.copy(rightDoubleTap = it))
                 }
-                TouchRow("Triple-Tap Kiri (L)", state.touchMapping.leftTripleTap) {
+                HorizontalDivider(color = BorderSubtle, thickness = 0.5.dp)
+                TouchRow("3× Tap Kiri (L)", state.touchMapping.leftTripleTap) {
                     vm.updateTouchMapping(state.touchMapping.copy(leftTripleTap = it))
                 }
-                TouchRow("Triple-Tap Kanan (R)", state.touchMapping.rightTripleTap) {
+                TouchRow("3× Tap Kanan (R)", state.touchMapping.rightTripleTap) {
                     vm.updateTouchMapping(state.touchMapping.copy(rightTripleTap = it))
                 }
-                TouchRow("Long-Press Kiri (L)", state.touchMapping.leftLongPress) {
-                    vm.updateTouchMapping(state.touchMapping.copy(leftLongPress = it))
+                HorizontalDivider(color = BorderSubtle, thickness = 0.5.dp)
+                TouchRow("Long Tap Kiri (L)", state.touchMapping.leftLongTap) {
+                    vm.updateTouchMapping(state.touchMapping.copy(leftLongTap = it))
                 }
-                TouchRow("Long-Press Kanan (R)", state.touchMapping.rightLongPress) {
-                    vm.updateTouchMapping(state.touchMapping.copy(rightLongPress = it))
+                TouchRow("Long Tap Kanan (R)", state.touchMapping.rightLongTap) {
+                    vm.updateTouchMapping(state.touchMapping.copy(rightLongTap = it))
                 }
             }
         }
@@ -184,38 +206,6 @@ fun ControlsScreen(state: RymbudsState, vm: RymbudsViewModel) {
                             checkedTrackColor = CrimsonSoft
                         )
                     )
-                }
-            }
-        }
-
-        // Remote Camera Shutter Card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = SurfaceCard,
-            border = BorderStroke(1.dp, BorderSubtle)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Remote Camera Shutter", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Buka kamera & jepret menggunakan layar case / tombol earbud", color = TextSecondary, fontSize = 12.sp)
-                }
-                Button(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
         }

@@ -76,12 +76,14 @@ data class CaseSettings(
 )
 
 data class TouchMapping(
-    val leftDoubleTap: TouchAction = TouchAction.PLAY_PAUSE,
-    val rightDoubleTap: TouchAction = TouchAction.PLAY_PAUSE,
-    val leftTripleTap: TouchAction = TouchAction.PREV_TRACK,
-    val rightTripleTap: TouchAction = TouchAction.NEXT_TRACK,
-    val leftLongPress: TouchAction = TouchAction.NOISE_MODE,
-    val rightLongPress: TouchAction = TouchAction.GAME_MODE
+    val leftSingleTap: TouchAction = TouchAction.PLAY_PAUSE,
+    val rightSingleTap: TouchAction = TouchAction.PLAY_PAUSE,
+    val leftDoubleTap: TouchAction = TouchAction.PREV_TRACK,
+    val rightDoubleTap: TouchAction = TouchAction.NEXT_TRACK,
+    val leftTripleTap: TouchAction = TouchAction.NOISE_MODE,
+    val rightTripleTap: TouchAction = TouchAction.VOICE_ASSISTANT,
+    val leftLongTap: TouchAction = TouchAction.NONE,
+    val rightLongTap: TouchAction = TouchAction.NONE
 )
 
 data class RymbudsState(
@@ -99,6 +101,8 @@ data class RymbudsState(
     val firmwareVersion: String = "NE40 v2.4 (est.)",
     val noiseMode: NoiseMode = NoiseMode.NORMAL,
     val eqPreset: EqPreset = EqPreset.NORMAL,
+    val htcEqPreset: EqPreset = EqPreset.NORMAL,
+    val transparencyGain: Float = 0.7f,
     val eqBandsDb: List<Float> = listOf(0f, 0f, 0f, 0f, 0f),
     val bassBoostStrength: Float = 0.35f,
     val virtualizerStrength: Float = 0.25f,
@@ -117,6 +121,8 @@ data class RymbudsState(
     val gattServices: List<BleServiceInfo> = emptyList(),
     val classicUuids: List<String> = emptyList(),
     val sppPacketLog: List<String> = emptyList(),
+    val blePacketLog: List<String> = emptyList(),
+    val bleGattConnected: Boolean = false,
     val batterySourceNote: String = "Belum terbaca",
     val statusBanner: String? = null
 )

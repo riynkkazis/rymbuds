@@ -74,6 +74,31 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         viewModelScope.launch {
+            btManager.blePacketLog.collect { lines ->
+                _state.update { it.copy(blePacketLog = lines) }
+            }
+        }
+        viewModelScope.launch {
+            btManager.bleGattConnected.collect { connected ->
+                _state.update { it.copy(bleGattConnected = connected) }
+            }
+        }
+        viewModelScope.launch {
+            btManager.ne40Battery.collect { bat ->
+                if (bat != null && !_state.value.isDemoMode) {
+                    _state.update {
+                        it.copy(
+                            isConnected = true,
+                            batteryLeft = bat.left,
+                            batteryRight = bat.right,
+                            batteryCase = bat.caseLevel,
+                            batterySourceNote = "HTC NE40 BLE (0xDF99)"
+                        )
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
             btManager.connectedDevice.collect { dev ->
                 if (!_state.value.isDemoMode) {
                     _state.update {
@@ -159,6 +184,8 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
     fun startBluetoothScan() = btManager.startScan()
     fun refreshClassicUuids() = btManager.refreshClassicUuids()
     fun probeSppChannel() = btManager.probeSppChannel()
+    fun connectKnownNe40Ble() = btManager.connectKnownNe40Ble()
+    fun sendHexCommand(targetChar: String, hexString: String) = btManager.sendHexCommand(targetChar, hexString)
     fun stopBluetoothScan() = btManager.stopScan()
     fun connectDevice(device: ScannedBluetoothDevice) {
         _state.update { it.copy(isConnecting = true, statusBanner = "Menghubungkan ke ${device.name}...") }
@@ -175,7 +202,58 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
 
     fun setNoiseMode(mode: NoiseMode) {
         prefs.saveNoiseMode(mode)
-        _state.update { it.copy(noiseMode = mode, statusBanner = "Mode: ${mode.label}") }
+        when (mode) {
+            NoiseMode.NORMAL -> {
+                audioEngine.stopAndroidTransparency()
+                audioEngine.applyAndroidNoiseReductionProfile(false, _state.value.eqBandsDb)
+                _state.update { it.copy(noiseMode = mode, statusBanner = "Mode Normal aktif") }
+            }
+            NoiseMode.NOISE_REDUCTION -> {
+                audioEngine.stopAndroidTransparency()
+                audioEngine.applyAndroidNoiseReductionProfile(true, _state.value.eqBandsDb)
+                _state.update {
+                    it.copy(noiseMode = mode, statusBanner = "Noise Reduction (profil fokus Android) aktif")
+                }
+            }
+            NoiseMode.TRANSPARENCY -> {
+                audioEngine.applyAndroidNoiseReductionProfile(false, _state.value.eqBandsDb)
+                val ok = audioEngine.startAndroidTransparency(_state.value.transparencyGain)
+                if (ok) {
+                    _state.update {
+                        it.copy(noiseMode = mode, statusBanner = "Transparency (Mic HP → NE40) aktif")
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            noiseMode = NoiseMode.NORMAL,
+                            statusBanner = "Hubungkan HTC NE40 dulu agar Transparency tidak feedback ke speaker HP"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun setTransparencyGain(gain: Float) {
+        val clamped = gain.coerceIn(0.1f, 1.0f)
+        _state.update { it.copy(transparencyGain = clamped) }
+        if (_state.value.noiseMode == NoiseMode.TRANSPARENCY) {
+            audioEngine.startAndroidTransparency(clamped)
+        }
+    }
+
+    fun setHtcEqPreset(preset: EqPreset) {
+        prefs.saveEqPreset(preset)
+        prefs.saveEqBands(preset.gains)
+        audioEngine.applyEqualizerBands(preset.gains)
+        _state.update {
+            it.copy(
+                htcEqPreset = preset,
+                eqPreset = preset,
+                eqBandsDb = preset.gains,
+                statusBanner = "EQ HTC NE40 & Android: ${preset.label}"
+            )
+        }
     }
 
     fun setEqPreset(preset: EqPreset) {
@@ -210,10 +288,23 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
     fun toggleGameMode() {
         val next = !_state.value.gameModeEnabled
         prefs.saveGameMode(next)
+        val curTouch = _state.value.touchMapping
+        val updatedTouch = if (next) {
+            curTouch.copy(rightLongTap = TouchAction.GAME_MODE)
+        } else {
+            if (curTouch.rightLongTap == TouchAction.GAME_MODE) {
+                curTouch.copy(rightLongTap = TouchAction.NONE)
+            } else curTouch
+        }
+        prefs.saveTouchMapping(updatedTouch)
         _state.update {
             it.copy(
                 gameModeEnabled = next,
-                statusBanner = if (next) "Game Mode Low-Latency AKTIF" else "Game Mode nonaktif"
+                touchMapping = updatedTouch,
+                statusBanner = if (next)
+                    "Game Mode ON (Long Tap R → Toggle Game Mode)"
+                else
+                    "Game Mode OFF (Long Tap R kembali Nonaktif)"
             )
         }
     }
@@ -271,7 +362,23 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateTouchMapping(mapping: TouchMapping) {
         prefs.saveTouchMapping(mapping)
-        _state.update { it.copy(touchMapping = mapping, statusBanner = "Touch Control disimpan") }
+        val hasGameGesture = listOf(
+            mapping.leftSingleTap, mapping.rightSingleTap,
+            mapping.leftDoubleTap, mapping.rightDoubleTap,
+            mapping.leftTripleTap, mapping.rightTripleTap,
+            mapping.leftLongTap, mapping.rightLongTap
+        ).any { it == TouchAction.GAME_MODE }
+        prefs.saveGameMode(hasGameGesture)
+        _state.update {
+            it.copy(
+                touchMapping = mapping,
+                gameModeEnabled = hasGameGesture,
+                statusBanner = if (hasGameGesture)
+                    "Touch Control disimpan (Game Mode disinkronkan ON)"
+                else
+                    "Touch Control disimpan (Game Mode disinkronkan OFF)"
+            )
+        }
     }
 
     fun updateCaseSettings(settings: CaseSettings) {

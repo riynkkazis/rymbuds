@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rymbuds.app.data.EqPreset
+import com.rymbuds.app.data.NoiseMode
 import com.rymbuds.app.data.RymbudsState
 import com.rymbuds.app.ui.theme.*
 import com.rymbuds.app.viewmodel.RymbudsViewModel
@@ -36,35 +37,54 @@ fun AudioScreen(state: RymbudsState, vm: RymbudsViewModel) {
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
-        Text(
-            text = "Terhubung langsung ke Android AudioEffect Engine untuk mengubah output HTC NE40 secara real-time.",
-            color = TextSecondary,
-            fontSize = 12.sp
-        )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(EqPreset.entries) { preset ->
-                val selected = state.eqPreset == preset
-                FilterChip(
-                    selected = selected,
-                    onClick = { vm.setEqPreset(preset) },
-                    label = { Text(preset.label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CrimsonSoft,
-                        selectedLabelColor = CrimsonGlow,
-                        labelColor = TextSecondary
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = selected,
-                        selectedBorderColor = CrimsonPrimary,
-                        borderColor = BorderSubtle
-                    )
+        // HTC NE40 Hardware EQ Preset Panel (Synced + Ready for vendor packet)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = SurfaceCard,
+            border = BorderStroke(1.dp, CrimsonPrimary)
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Preset EQ HTC NE40",
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
                 )
+                Text(
+                    text = "Menyesuaikan preset headset & disinkronkan ke output Android agar perubahan langsung terasa.",
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(EqPreset.entries.filter { it != EqPreset.CUSTOM }) { preset ->
+                        val selected = state.htcEqPreset == preset
+                        FilterChip(
+                            selected = selected,
+                            onClick = { vm.setHtcEqPreset(preset) },
+                            label = { Text(preset.label, fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CrimsonSoft,
+                                selectedLabelColor = CrimsonGlow,
+                                labelColor = TextSecondary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                selectedBorderColor = CrimsonPrimary,
+                                borderColor = BorderSubtle
+                            )
+                        )
+                    }
+                }
             }
         }
 
-        // EQ Sliders Card
+        // Android Global AudioEffect Equalizer
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
@@ -76,11 +96,25 @@ fun AudioScreen(state: RymbudsState, vm: RymbudsViewModel) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Band Equalizer (dB)",
+                    text = "Android Equalizer (5-Band)",
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
                 )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(EqPreset.entries) { preset ->
+                        val selected = state.eqPreset == preset
+                        FilterChip(
+                            selected = selected,
+                            onClick = { vm.setEqPreset(preset) },
+                            label = { Text(preset.label, fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CrimsonSoft,
+                                selectedLabelColor = CrimsonGlow
+                            )
+                        )
+                    }
+                }
                 state.eqBandsDb.forEachIndexed { index, value ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -115,7 +149,7 @@ fun AudioScreen(state: RymbudsState, vm: RymbudsViewModel) {
             }
         }
 
-        // Bass Boost & Virtualizer
+        // Bass Boost, Virtualizer & Transparency Mic Gain
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
@@ -138,15 +172,23 @@ fun AudioScreen(state: RymbudsState, vm: RymbudsViewModel) {
                     valueLabel = "${(state.virtualizerStrength * 100).toInt()}%",
                     onValueChange = { vm.setVirtualizer(it) }
                 )
+                if (state.noiseMode == NoiseMode.TRANSPARENCY) {
+                    SliderSettingRow(
+                        title = "Gain Transparency (Mic HP → NE40)",
+                        value = state.transparencyGain,
+                        valueLabel = "${(state.transparencyGain * 100).toInt()}%",
+                        onValueChange = { vm.setTransparencyGain(it) }
+                    )
+                }
             }
         }
 
-        // Low-Latency Game Mode Card
+        // Low-Latency Game Mode Card (Synced with Touch Controls)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             color = SurfaceCard,
-            border = BorderStroke(1.dp, BorderSubtle)
+            border = BorderStroke(1.dp, if (state.gameModeEnabled) CrimsonPrimary else BorderSubtle)
         ) {
             Row(
                 modifier = Modifier
@@ -163,7 +205,7 @@ fun AudioScreen(state: RymbudsState, vm: RymbudsViewModel) {
                         fontSize = 15.sp
                     )
                     Text(
-                        text = "Sinkronisasi audio-video lebih cepat saat main game & nonton",
+                        text = "Otomatis menambahkan/melepas 'Toggle Game Mode' di gestur tap headset.",
                         color = TextSecondary,
                         fontSize = 12.sp
                     )

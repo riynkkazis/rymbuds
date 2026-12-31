@@ -38,12 +38,14 @@ class RymbudsPreferences(context: Context) {
 
     fun saveTouchMapping(mapping: TouchMapping) {
         prefs.edit()
+            .putString("t_ls", mapping.leftSingleTap.name)
+            .putString("t_rs", mapping.rightSingleTap.name)
             .putString("t_ld", mapping.leftDoubleTap.name)
             .putString("t_rd", mapping.rightDoubleTap.name)
             .putString("t_lt", mapping.leftTripleTap.name)
             .putString("t_rt", mapping.rightTripleTap.name)
-            .putString("t_ll", mapping.leftLongPress.name)
-            .putString("t_rl", mapping.rightLongPress.name)
+            .putString("t_ll", mapping.leftLongTap.name)
+            .putString("t_rl", mapping.rightLongTap.name)
             .apply()
     }
 
@@ -52,12 +54,14 @@ class RymbudsPreferences(context: Context) {
             TouchAction.valueOf(prefs.getString(key, def.name) ?: def.name)
         }.getOrDefault(def)
         return TouchMapping(
-            leftDoubleTap = get("t_ld", TouchAction.PLAY_PAUSE),
-            rightDoubleTap = get("t_rd", TouchAction.PLAY_PAUSE),
-            leftTripleTap = get("t_lt", TouchAction.PREV_TRACK),
-            rightTripleTap = get("t_rt", TouchAction.NEXT_TRACK),
-            leftLongPress = get("t_ll", TouchAction.NOISE_MODE),
-            rightLongPress = get("t_rl", TouchAction.GAME_MODE)
+            leftSingleTap = get("t_ls", TouchAction.PLAY_PAUSE),
+            rightSingleTap = get("t_rs", TouchAction.PLAY_PAUSE),
+            leftDoubleTap = get("t_ld", TouchAction.PREV_TRACK),
+            rightDoubleTap = get("t_rd", TouchAction.NEXT_TRACK),
+            leftTripleTap = get("t_lt", TouchAction.NOISE_MODE),
+            rightTripleTap = get("t_rt", TouchAction.VOICE_ASSISTANT),
+            leftLongTap = get("t_ll", TouchAction.NONE),
+            rightLongTap = get("t_rl", TouchAction.NONE)
         )
     }
 

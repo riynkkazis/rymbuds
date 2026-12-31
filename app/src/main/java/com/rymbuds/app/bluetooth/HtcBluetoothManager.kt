@@ -150,10 +150,11 @@ class HtcBluetoothManager(private val context: Context) {
 
             // Auto-connect immediately to HTC NE40 BLE endpoint when found!
             if (likelyNe40 && !autoConnectTriggered && gattConnectedAddress == null &&
-                (addr.equals(KNOWN_NE40_BLE_MAC, true) || name.contains("NE40 NAME", true))
+                (addr.equals(KNOWN_NE40_BLE_MAC, true) || name.contains("NE40", true))
             ) {
                 autoConnectTriggered = true
-                connectGatt(addr)
+                stopScan()
+                connectGattDevice(device, name)
             }
         }
 
@@ -192,7 +193,11 @@ class HtcBluetoothManager(private val context: Context) {
                     if (isDeviceConnectedReflection(device)) {
                         _logMessage.value = "BLE terputus, audio Classic BT tetap aktif"
                     } else {
-                        _logMessage.value = "Koneksi BLE terputus (status=$status)"
+                        _logMessage.value = if (status == 147 || status == 133) {
+                            "BLE timeout (status=$status). Pastikan tutup/layar case HTC NE40 terbuka & menyala!"
+                        } else {
+                            "Koneksi BLE terputus (status=$status)"
+                        }
                     }
                 }
             }
@@ -563,7 +568,50 @@ class HtcBluetoothManager(private val context: Context) {
     }
 
     fun connectKnownNe40Ble() {
-        connectGatt(KNOWN_NE40_BLE_MAC)
+        if (!isBluetoothEnabled()) {
+            _logMessage.value = "Nyalakan Bluetooth terlebih dahulu"
+            return
+        }
+        if (gattConnectedAddress != null) {
+            _logMessage.value = "BLE HTC NE40 sudah terhubung!"
+            return
+        }
+        // Reset stuck connecting state if retrying
+        gattConnectingAddress = null
+        activeGatt?.close()
+        activeGatt = null
+
+        val scanner = adapter?.bluetoothLeScanner
+        if (scanner != null) {
+            autoConnectTriggered = false
+            appendBleLog("SCAN-FIRST: mencari HTC NE40 NAME...")
+            _logMessage.value = "Mencari sinyal BLE HTC NE40 (pastikan layar case menyala)..."
+            startScan()
+            // Fallback ke MAC langsung setelah 5 detik jika belum tertangkap scan
+            ioScope.launch {
+                delay(5000)
+                if (!autoConnectTriggered && gattConnectedAddress == null && gattConnectingAddress == null) {
+                    stopScan()
+                    appendBleLog("Scan 5s belum melihat iklan BLE; mencoba MAC $KNOWN_NE40_BLE_MAC...")
+                    connectGatt(KNOWN_NE40_BLE_MAC)
+                }
+            }
+        } else {
+            connectGatt(KNOWN_NE40_BLE_MAC)
+        }
+    }
+
+    private fun connectGattDevice(device: BluetoothDevice, devName: String) {
+        val address = device.address
+        if (gattConnectingAddress == address || gattConnectedAddress == address) {
+            _logMessage.value = "Sudah dalam proses / terhubung ke $address"
+            return
+        }
+        activeGatt?.close()
+        gattConnectingAddress = address
+        activeGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        appendBleLog("CONNECTING (ScanObj) to $devName ($address)")
+        _logMessage.value = "Menghubungkan BLE ke $devName..."
     }
 
     fun connectGatt(address: String) {

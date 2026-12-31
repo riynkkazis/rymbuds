@@ -175,6 +175,22 @@ object DiagnosticsRunner {
         }
 
         // 8. Previous Crash Check
+        if (state.classicUuids.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("### Classic BT / SDP UUIDs")
+            state.classicUuids.forEach { uuid ->
+                sb.appendLine("- `$uuid`")
+            }
+        }
+
+        if (state.sppPacketLog.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("### RFCOMM SPP Probe Log")
+            sb.appendLine("```")
+            state.sppPacketLog.forEach { sb.appendLine(it) }
+            sb.appendLine("```")
+        }
+
         val lastCrash = ProblemLogRecorder.getLastCrash(context)
         if (lastCrash != null) {
             checks += DiagnosticCheck(
@@ -248,6 +264,22 @@ object DiagnosticsRunner {
                     sb.appendLine("  - Char `${ch.uuid}` [${ch.properties}]")
                 }
             }
+        }
+
+        if (state.classicUuids.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("### Classic BT / SDP UUIDs")
+            state.classicUuids.forEach { uuid ->
+                sb.appendLine("- `$uuid`")
+            }
+        }
+
+        if (state.sppPacketLog.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("### RFCOMM SPP Probe Log")
+            sb.appendLine("```")
+            state.sppPacketLog.forEach { sb.appendLine(it) }
+            sb.appendLine("```")
         }
 
         val lastCrash = ProblemLogRecorder.getLastCrash(context)

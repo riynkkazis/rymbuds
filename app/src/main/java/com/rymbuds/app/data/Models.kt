@@ -115,5 +115,8 @@ data class RymbudsState(
     val translationHistory: List<TranslationEntry> = emptyList(),
     val discoveredDevices: List<ScannedBluetoothDevice> = emptyList(),
     val gattServices: List<BleServiceInfo> = emptyList(),
+    val classicUuids: List<String> = emptyList(),
+    val sppPacketLog: List<String> = emptyList(),
+    val batterySourceNote: String = "Belum terbaca",
     val statusBanner: String? = null
 )

@@ -229,6 +229,59 @@ fun SettingsScreen(
             }
         }
 
+        // Classic BT / SDP UUID Inspector & SPP Probe
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = SurfaceCard,
+            border = BorderStroke(1.dp, BorderSubtle)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Classic BT / SDP Inspector & SPP", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { vm.refreshClassicUuids() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, CrimsonPrimary)
+                    ) {
+                        Text("Baca UUID", color = TextPrimary, fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = { vm.probeSppChannel() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
+                    ) {
+                        Text("Probe SPP", fontSize = 12.sp)
+                    }
+                }
+                if (state.classicUuids.isEmpty()) {
+                    Text(
+                        text = "Belum ada UUID Classic BT terbaca. Hubungkan HTC NE40 lalu tap 'Baca UUID'.",
+                        color = TextSecondary,
+                        fontSize = 11.sp
+                    )
+                } else {
+                    state.classicUuids.forEach { uuid ->
+                        Text(uuid, color = CrimsonGlow, fontSize = 10.sp)
+                    }
+                }
+                if (state.sppPacketLog.isNotEmpty()) {
+                    Text("Log Probe SPP:", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    state.sppPacketLog.forEach { line ->
+                        Text(line, color = TextSecondary, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+
         // BLE GATT Inspector
         if (state.gattServices.isNotEmpty()) {
             Surface(

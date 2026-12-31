@@ -64,6 +64,16 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         viewModelScope.launch {
+            btManager.classicUuids.collect { uuids ->
+                _state.update { it.copy(classicUuids = uuids) }
+            }
+        }
+        viewModelScope.launch {
+            btManager.sppPacketLog.collect { lines ->
+                _state.update { it.copy(sppPacketLog = lines) }
+            }
+        }
+        viewModelScope.launch {
             btManager.connectedDevice.collect { dev ->
                 if (!_state.value.isDemoMode) {
                     _state.update {
@@ -74,9 +84,10 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
                                 connectedDeviceName = dev.name,
                                 connectedDeviceAddress = dev.address,
                                 connectionStatusText = "Terhubung",
-                                batteryLeft = if (it.batteryLeft == 0) 92 else it.batteryLeft,
-                                batteryRight = if (it.batteryRight == 0) 90 else it.batteryRight,
-                                batteryCase = if (it.batteryCase == 0) 84 else it.batteryCase
+                                batteryLeft = it.batteryLeft,
+                                batteryRight = it.batteryRight,
+                                batteryCase = it.batteryCase,
+                                batterySourceNote = if (it.batteryLeft > 0) "Sistem Android" else "Belum tersedia dari perangkat" 
                             )
                         } else {
                             it.copy(
@@ -146,6 +157,8 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun startBluetoothScan() = btManager.startScan()
+    fun refreshClassicUuids() = btManager.refreshClassicUuids()
+    fun probeSppChannel() = btManager.probeSppChannel()
     fun stopBluetoothScan() = btManager.stopScan()
     fun connectDevice(device: ScannedBluetoothDevice) {
         _state.update { it.copy(isConnecting = true, statusBanner = "Menghubungkan ke ${device.name}...") }

@@ -258,6 +258,14 @@ object DiagnosticsRunner {
             }
         }
 
+        if (state.nonBatteryLog.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("### NE40 Non-Battery HITs (Protocol Probe)")
+            sb.appendLine("```")
+            state.nonBatteryLog.forEach { sb.appendLine(it) }
+            sb.appendLine("```")
+        }
+
         if (state.blePacketLog.isNotEmpty()) {
             sb.appendLine()
             sb.appendLine("### HTC NE40 BLE Hex Packet Log")

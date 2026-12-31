@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,6 +79,12 @@ class HtcBluetoothManager(private val context: Context) {
     val sppPacketLog: StateFlow<List<String>> = _sppPacketLog.asStateFlow()
 
     private val _blePacketLog = MutableStateFlow<List<String>>(emptyList())
+    private val _nonBatteryLog = MutableStateFlow<List<String>>(emptyList())
+    val nonBatteryLog: StateFlow<List<String>> = _nonBatteryLog.asStateFlow()
+    private val _isProbing = MutableStateFlow(false)
+    val isProbing: StateFlow<Boolean> = _isProbing.asStateFlow()
+    private var probeJob: Job? = null
+    private var lastTxHex: String = ""
     val blePacketLog: StateFlow<List<String>> = _blePacketLog.asStateFlow()
 
     private val _connectedDevice = MutableStateFlow<ScannedBluetoothDevice?>(null)
@@ -268,7 +276,21 @@ class HtcBluetoothManager(private val context: Context) {
             UART_RX_CHAR_UUID -> "FC21"
             else -> uuid.toString().take(8)
         }
-        appendBleLog("RX [$tag]: $hex")
+        val isBatteryHeartbeat = uuid == DF99_RX_CHAR_UUID &&
+            bytes.size >= 9 &&
+            (bytes[0].toInt() and 0xFF) == 0x88 &&
+            (bytes[1].toInt() and 0xFF) == 0x88 &&
+            (bytes[2].toInt() and 0xFF) == 0x01 &&
+            (bytes[3].toInt() and 0xFF) == 0x02 &&
+            (bytes[4].toInt() and 0xFF) == 0x04
+
+        if (!isBatteryHeartbeat) {
+            val hit = "HIT [$tag] after TX($lastTxHex) => $hex"
+            _nonBatteryLog.value = (_nonBatteryLog.value + hit).takeLast(30)
+            appendBleLog(hit)
+        } else {
+            appendBleLog("RX [$tag]: $hex")
+        }
 
         // Real HTC NE40 Battery Telemetry Frame:
         // Header: 88 88 01 02 04 <status> <LEFT> <RIGHT> <CASE>
@@ -326,6 +348,7 @@ class HtcBluetoothManager(private val context: Context) {
             gatt.writeCharacteristic(ch)
         }
         val formatted = bytes.joinToString("-") { "%02X".format(it) }
+        lastTxHex = "$targetChar:$formatted"
         appendBleLog("TX [$targetChar] (${if (ok) "OK" else "FAIL"}): $formatted")
     }
 
@@ -517,6 +540,62 @@ class HtcBluetoothManager(private val context: Context) {
         activeGatt = device.connectGatt(context, false, gattCallback, transport)
         appendBleLog("CONNECTING to $devName ($address)")
         _logMessage.value = "Menghubungkan BLE ke $devName..."
+    }
+
+
+    fun startAutoProbe(targetChar: String) {
+        if (activeGatt == null || gattConnectedAddress == null) {
+            _logMessage.value = "Hubungkan BLE HTC NE40 terlebih dahulu!"
+            return
+        }
+        stopAutoProbe()
+        _isProbing.value = true
+        probeJob = ioScope.launch {
+            try {
+                _logMessage.value = "Memulai Auto-Probe perintah $targetChar..."
+                val headerCandidates = listOf(
+                    // Common safe query patterns with confirmed 88 88 header
+                    "88 88 01 01 00",
+                    "88 88 01 02 00",
+                    "88 88 01 03 00",
+                    "88 88 02 01 00",
+                    "88 88 03 01 00",
+                    "88 88 04 01 00",
+                    "88 88 05 01 00",
+                    "88 88 06 01 00",
+                    "88 88 07 01 00",
+                    "88 88 08 01 00",
+                    "88 88 09 01 00",
+                    "88 88 0A 01 00",
+                    "88 88 0B 01 00",
+                    "88 88 0C 01 00",
+                    "88 88 0D 01 00",
+                    "88 88 0E 01 00",
+                    "88 88 0F 01 00",
+                    "88 88 10 01 00",
+                    // Also test alternate query framing (header 88 88 01 <cmd> 01 00)
+                    "88 88 01 04 01 00",
+                    "88 88 01 05 01 00",
+                    "88 88 01 06 01 00",
+                    "88 88 01 07 01 00",
+                    "88 88 01 08 01 00"
+                )
+                for (cmd in headerCandidates) {
+                    if (!_isProbing.value) break
+                    sendHexCommand(targetChar, cmd)
+                    delay(260)
+                }
+                _logMessage.value = "Auto-Probe $targetChar selesai! Cek hasil HIT / Report a Problem."
+            } finally {
+                _isProbing.value = false
+            }
+        }
+    }
+
+    fun stopAutoProbe() {
+        _isProbing.value = false
+        probeJob?.cancel()
+        probeJob = null
     }
 
     fun refreshClassicUuids() {

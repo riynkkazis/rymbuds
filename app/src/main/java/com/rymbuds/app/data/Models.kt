@@ -122,6 +122,8 @@ data class RymbudsState(
     val classicUuids: List<String> = emptyList(),
     val sppPacketLog: List<String> = emptyList(),
     val blePacketLog: List<String> = emptyList(),
+    val nonBatteryLog: List<String> = emptyList(),
+    val isProbing: Boolean = false,
     val bleGattConnected: Boolean = false,
     val batterySourceNote: String = "Belum terbaca",
     val statusBanner: String? = null

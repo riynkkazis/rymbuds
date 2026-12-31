@@ -143,7 +143,50 @@ fun SettingsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Konsol Hex BLE NE40 (Live RX/TX)", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Auto-Probe Perintah Case NE40 (1-Tap)", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    text = "Mengirim query aman berheader 88-88 ke DF98 / FC20 untuk mencari balasan perintah EQ, Touch, Find, & Case.",
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            if (state.isProbing) vm.stopAutoProbe()
+                            else vm.startAutoProbe("DF98")
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary)
+                    ) {
+                        Text(if (state.isProbing) "Stop" else "Probe DF98", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (state.isProbing) vm.stopAutoProbe()
+                            else vm.startAutoProbe("FC20")
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, CrimsonPrimary)
+                    ) {
+                        Text("Probe FC20", color = TextPrimary, fontSize = 12.sp)
+                    }
+                }
+                if (state.nonBatteryLog.isNotEmpty()) {
+                    Text(
+                        text = "Balasan Non-Baterai (HIT): ${state.nonBatteryLog.size}",
+                        color = CrimsonGlow,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    state.nonBatteryLog.takeLast(8).forEach { hit ->
+                        Text(hit, color = TextPrimary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("DF98", "FC20").forEach { ch ->
                         FilterChip(

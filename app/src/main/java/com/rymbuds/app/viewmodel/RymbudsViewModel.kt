@@ -79,6 +79,16 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         viewModelScope.launch {
+            btManager.nonBatteryLog.collect { lines ->
+                _state.update { it.copy(nonBatteryLog = lines) }
+            }
+        }
+        viewModelScope.launch {
+            btManager.isProbing.collect { probing ->
+                _state.update { it.copy(isProbing = probing) }
+            }
+        }
+        viewModelScope.launch {
             btManager.bleGattConnected.collect { connected ->
                 _state.update { it.copy(bleGattConnected = connected) }
             }
@@ -186,6 +196,8 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
     fun probeSppChannel() = btManager.probeSppChannel()
     fun connectKnownNe40Ble() = btManager.connectKnownNe40Ble()
     fun sendHexCommand(targetChar: String, hexString: String) = btManager.sendHexCommand(targetChar, hexString)
+    fun startAutoProbe(targetChar: String) = btManager.startAutoProbe(targetChar)
+    fun stopAutoProbe() = btManager.stopAutoProbe()
     fun stopBluetoothScan() = btManager.stopScan()
     fun connectDevice(device: ScannedBluetoothDevice) {
         _state.update { it.copy(isConnecting = true, statusBanner = "Menghubungkan ke ${device.name}...") }

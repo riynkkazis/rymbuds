@@ -217,18 +217,43 @@ class RymbudsViewModel(application: Application) : AndroidViewModel(application)
     fun setFindTarget(target: FindTarget) {
         _state.update { it.copy(findTarget = target) }
         if (_state.value.isPlayingFindBeep) {
-            audioEngine.startFindBeep(target)
+            val started = audioEngine.startFindBeep(target)
+            if (!started) {
+                _state.update {
+                    it.copy(
+                        isPlayingFindBeep = false,
+                        statusBanner = "Hubungkan audio Bluetooth HTC NE40 dulu agar tidak bunyi di speaker HP"
+                    )
+                }
+            }
         }
     }
 
     fun toggleFindBeep() {
         val next = !_state.value.isPlayingFindBeep
         if (next) {
-            audioEngine.startFindBeep(_state.value.findTarget)
+            val started = audioEngine.startFindBeep(_state.value.findTarget)
+            if (started) {
+                val route = audioEngine.getActiveOutputRouteLabel()
+                _state.update {
+                    it.copy(
+                        isPlayingFindBeep = true,
+                        statusBanner = "Beep Find Earbuds aktif di $route"
+                    )
+                }
+            } else {
+                ProblemLogRecorder.warn("Audio", "Find Earbuds dibatalkan: output BT A2DP belum aktif")
+                _state.update {
+                    it.copy(
+                        isPlayingFindBeep = false,
+                        statusBanner = "Headset Bluetooth belum aktif! Beep dibatalkan agar tidak bunyi di speaker HP."
+                    )
+                }
+            }
         } else {
             audioEngine.stopFindBeep()
+            _state.update { it.copy(isPlayingFindBeep = false) }
         }
-        _state.update { it.copy(isPlayingFindBeep = next) }
     }
 
     fun updateTouchMapping(mapping: TouchMapping) {

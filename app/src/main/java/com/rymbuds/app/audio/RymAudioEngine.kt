@@ -2,12 +2,14 @@ package com.rymbuds.app.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
+import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import com.rymbuds.app.data.FindTarget
@@ -84,8 +86,39 @@ class RymAudioEngine(private val context: Context) {
         }
     }
 
-    fun startFindBeep(target: FindTarget) {
+    /**
+     * Mencari perangkat output audio Bluetooth aktif (A2DP / BLE Headset / BLE Speaker).
+     * Diperlukan agar nada Find My Earbuds keluar di HTC NE40, bukan di speaker HP.
+     */
+    fun findBluetoothOutputDevice(): AudioDeviceInfo? {
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        return outputs.firstOrNull { device ->
+            val type = device.type
+            val isBt = type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    (type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
+            isBt
+        }
+    }
+
+    fun getActiveOutputRouteLabel(): String {
+        val bt = findBluetoothOutputDevice()
+        return if (bt != null) {
+            "Bluetooth (${bt.productName?.toString()?.ifBlank { "A2DP" } ?: "A2DP"})"
+        } else {
+            "Speaker HP (Bluetooth audio belum aktif)"
+        }
+    }
+
+    /**
+     * Memulai nada beep Find My Earbuds.
+     * Menggunakan USAGE_MEDIA + preferredDevice Bluetooth agar TIDAK bunyi di speaker Android.
+     * Mengembalikan false jika tidak ada headset Bluetooth audio yang terhubung.
+     */
+    fun startFindBeep(target: FindTarget): Boolean {
         stopFindBeep()
+        val btDevice = findBluetoothOutputDevice() ?: return false
+
         beepJob = scope.launch {
             val sampleRate = 44100
             val durationSamples = sampleRate / 4
@@ -95,17 +128,20 @@ class RymAudioEngine(private val context: Context) {
             val rightGain = if (target == FindTarget.LEFT) 0.0 else 1.0
 
             for (i in 0 until durationSamples) {
-                val env = if (i < 600) i / 600.0 else if (i > durationSamples - 600) (durationSamples - i) / 600.0 else 1.0
+                val env = if (i < 600) i / 600.0
+                else if (i > durationSamples - 600) (durationSamples - i) / 600.0
+                else 1.0
                 val sample = sin(2.0 * PI * freq * i / sampleRate) * 28000.0 * env
                 buffer[i * 2] = (sample * leftGain).toInt().toShort()
                 buffer[i * 2 + 1] = (sample * rightGain).toInt().toShort()
             }
 
+            // PENTING: Gunakan USAGE_MEDIA (bukan USAGE_ALARM!) agar suara diarahkan ke earbud BT.
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
                 .setAudioFormat(
@@ -118,6 +154,9 @@ class RymAudioEngine(private val context: Context) {
                 .setBufferSizeInBytes(buffer.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
+
+            // Kunci output hanya ke perangkat Bluetooth headset
+            runCatching { track.preferredDevice = btDevice }
 
             try {
                 while (isActive) {
@@ -134,6 +173,7 @@ class RymAudioEngine(private val context: Context) {
                 }
             }
         }
+        return true
     }
 
     fun stopFindBeep() {

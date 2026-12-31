@@ -48,6 +48,8 @@ class HtcBluetoothManager(private val context: Context) {
     val logMessage: StateFlow<String?> = _logMessage.asStateFlow()
 
     private var activeGatt: BluetoothGatt? = null
+    private var gattConnectingAddress: String? = null
+    private var gattConnectedAddress: String? = null
     private var receiverRegistered = false
 
     private val foundMap = LinkedHashMap<String, ScannedBluetoothDevice>()
@@ -78,22 +80,32 @@ class HtcBluetoothManager(private val context: Context) {
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             val device = gatt.device
+            val name = runCatching { device.name }.getOrNull() ?: "HTC NE40"
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED -> {
-                    val name = runCatching { device.name }.getOrNull() ?: "HTC NE40"
+                    gattConnectingAddress = null
+                    gattConnectedAddress = device.address
                     _connectedDevice.value = ScannedBluetoothDevice(
                         name = name,
                         address = device.address,
                         isBonded = device.bondState == BluetoothDevice.BOND_BONDED,
                         isLikelyNe40 = name.contains("NE40", true) || name.contains("HTC", true)
                     )
+                    _batteryLevel.value = readReflectionBattery(device) ?: _batteryLevel.value
                     _logMessage.value = "Terhubung via GATT ke $name"
                     gatt.discoverServices()
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
-                    _connectedDevice.value = null
+                    gattConnectingAddress = null
+                    gattConnectedAddress = null
                     _gattServices.value = emptyList()
-                    _logMessage.value = "Koneksi GATT terputus"
+                    // Jangan timpa status terhubung jika Classic Bluetooth A2DP masih aktif!
+                    if (isDeviceConnectedReflection(device)) {
+                        _logMessage.value = "GATT terputus, tapi audio Classic BT $name tetap terhubung"
+                    } else {
+                        _connectedDevice.value = null
+                        _logMessage.value = "Koneksi GATT terputus"
+                    }
                 }
             }
         }
@@ -144,6 +156,19 @@ class HtcBluetoothManager(private val context: Context) {
                 intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
             }
             when (intent.action) {
+                BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                    val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                    if (state == BluetoothAdapter.STATE_ON) {
+                        _logMessage.value = "Bluetooth aktif kembali"
+                        refreshBondedAndCheckConnected()
+                    } else if (state == BluetoothAdapter.STATE_OFF) {
+                        _connectedDevice.value = null
+                        _gattServices.value = emptyList()
+                        gattConnectingAddress = null
+                        gattConnectedAddress = null
+                        _logMessage.value = "Bluetooth dimatikan"
+                    }
+                }
                 BluetoothDevice.ACTION_ACL_CONNECTED -> {
                     device?.let {
                         val name = runCatching { it.name }.getOrNull() ?: "Bluetooth Device"
@@ -154,14 +179,16 @@ class HtcBluetoothManager(private val context: Context) {
                                 isBonded = true,
                                 isLikelyNe40 = true
                             )
-                            _batteryLevel.value = readReflectionBattery(it)
-                            _logMessage.value = "$name terhubung"
+                            _batteryLevel.value = readReflectionBattery(it) ?: _batteryLevel.value
+                            _logMessage.value = "$name terhubung (Classic BT)"
                         }
                     }
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     if (device?.address == _connectedDevice.value?.address) {
                         _connectedDevice.value = null
+                        gattConnectedAddress = null
+                        gattConnectingAddress = null
                         _logMessage.value = "Headset terputus"
                     }
                 }
@@ -178,6 +205,7 @@ class HtcBluetoothManager(private val context: Context) {
     fun registerReceiver() {
         if (receiverRegistered) return
         val filter = IntentFilter().apply {
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED")
@@ -199,12 +227,15 @@ class HtcBluetoothManager(private val context: Context) {
         stopScan()
         activeGatt?.close()
         activeGatt = null
+        gattConnectingAddress = null
+        gattConnectedAddress = null
     }
 
     fun isBluetoothEnabled(): Boolean = adapter?.isEnabled == true
 
     fun refreshBondedAndCheckConnected() {
         val btAdapter = adapter ?: return
+        if (!btAdapter.isEnabled) return
         val bonded = runCatching { btAdapter.bondedDevices }.getOrNull().orEmpty()
         bonded.forEach { dev ->
             val name = runCatching { dev.name }.getOrNull() ?: return@forEach
@@ -217,7 +248,7 @@ class HtcBluetoothManager(private val context: Context) {
             )
             if (likely && isDeviceConnectedReflection(dev)) {
                 _connectedDevice.value = foundMap[dev.address]
-                _batteryLevel.value = readReflectionBattery(dev)
+                _batteryLevel.value = readReflectionBattery(dev) ?: _batteryLevel.value
             }
         }
         emitSortedDevices()
@@ -246,18 +277,42 @@ class HtcBluetoothManager(private val context: Context) {
     }
 
     fun connectGatt(address: String) {
+        if (!isBluetoothEnabled()) {
+            _logMessage.value = "Nyalakan Bluetooth terlebih dahulu"
+            return
+        }
+        // Cegah koneksi ganda / spam tap yang memutus koneksi GATT
+        if (gattConnectingAddress == address || gattConnectedAddress == address) {
+            _logMessage.value = "Sudah dalam proses / terhubung ke perangkat ini"
+            return
+        }
         val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull() ?: return
+        val devName = runCatching { device.name }.getOrNull() ?: address
         stopScan()
+
+        // Jika sudah terhubung via Classic BT A2DP, langsung tandai terhubung sambil baca baterai & coba GATT
+        if (isDeviceConnectedReflection(device)) {
+            _connectedDevice.value = ScannedBluetoothDevice(
+                name = devName,
+                address = device.address,
+                isBonded = device.bondState == BluetoothDevice.BOND_BONDED,
+                isLikelyNe40 = devName.contains("NE40", true) || devName.contains("HTC", true)
+            )
+            _batteryLevel.value = readReflectionBattery(device) ?: _batteryLevel.value
+        }
+
         activeGatt?.close()
+        gattConnectingAddress = address
         activeGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
-        _batteryLevel.value = readReflectionBattery(device)
-        _logMessage.value = "Menghubungkan ke ${runCatching { device.name }.getOrNull() ?: address}..."
+        _logMessage.value = "Menghubungkan ke $devName..."
     }
 
     fun disconnect() {
         activeGatt?.disconnect()
         activeGatt?.close()
         activeGatt = null
+        gattConnectingAddress = null
+        gattConnectedAddress = null
         _connectedDevice.value = null
         _gattServices.value = emptyList()
         _logMessage.value = "Koneksi diputus"

@@ -4,6 +4,7 @@ import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.audiofx.Equalizer
 import android.os.Build
@@ -150,6 +151,27 @@ object DiagnosticsRunner {
             )
         } else {
             DiagnosticCheck("Volume Media", CheckStatus.OK, "Level volume $curVol / $maxVol.")
+        }
+
+        // 7b. Active Audio Output Route (BT vs Phone Speaker)
+        val btOut = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { dev ->
+            dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    (dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET || dev.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
+        }
+        checks += if (btOut != null) {
+            DiagnosticCheck(
+                "Rute Output Audio",
+                CheckStatus.OK,
+                "Audio & Find Earbuds diarahkan ke Bluetooth (${btOut.productName})."
+            )
+        } else {
+            DiagnosticCheck(
+                "Rute Output Audio",
+                CheckStatus.WARNING,
+                "Saat ini memakai Speaker HP (tidak ada output audio Bluetooth aktif).",
+                "Find My Earbuds diblokir sementara agar tidak bunyi di speaker HP."
+            )
         }
 
         // 8. Previous Crash Check

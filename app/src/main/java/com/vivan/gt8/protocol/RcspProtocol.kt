@@ -52,27 +52,23 @@ object RcspProtocol {
         CYCLE_ANC(0x0C)
     }
 
-    data class EqPreset(val id: Byte, val nameRes: Int, val bands: IntArray) {
-        override fun equals(other: Any?): Boolean =
-            other is EqPreset && id == other.id && bands.contentEquals(other.bands)
-        override fun hashCode(): Int = 31 * id.hashCode() + bands.contentHashCode()
-    }
-
     val EQ_FREQUENCIES = listOf("31", "63", "125", "250", "500", "1K", "2K", "4K", "8K", "16K")
 
-    // Values verified directly from captured VIVAN Infinity GT8 traffic (signed int8)
+    // Values verified directly from captured VIVAN Infinity GT8 traffic (TX 0x08 + RX 0x07)
     val CAPTURED_EQ_VALUES: Map<Byte, IntArray> = mapOf(
         0x09.toByte() to intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),            // Default / Flat
-        0x02.toByte() to intArrayOf(3, 1, 0, -2, -4, -4, -2, 0, 1, 2),
-        0x03.toByte() to intArrayOf(-2, 0, 2, 4, -2, -2, 0, 0, 4, 4),
-        0x04.toByte() to intArrayOf(0, 0, 0, 4, 4, 4, 0, 2, 3, 4),
-        0x05.toByte() to intArrayOf(-2, 0, 0, 2, 2, 0, 0, 0, 4, 4),
-        0x06.toByte() to intArrayOf(-3, 6, -3, 3, -2, 0, 4, 7, 9, 10),
-        0x07.toByte() to intArrayOf(0, 0, 0, 0, 0, 0, -6, -6, -6, -8)
+        0x01.toByte() to intArrayOf(0, 2, 3, -5, 0, 0, 3, 0, 3, 0),           // Classic (from 0x07)
+        0x02.toByte() to intArrayOf(3, 1, 0, -2, -4, -4, -2, 0, 1, 2),        // Pop
+        0x03.toByte() to intArrayOf(-2, 0, 2, 4, -2, -2, 0, 0, 4, 4),         // Rock
+        0x04.toByte() to intArrayOf(0, 0, 0, 4, 4, 4, 0, 2, 3, 4),            // Jazz
+        0x05.toByte() to intArrayOf(-2, 0, 0, 2, 2, 0, 0, 0, 4, 4),           // Country
+        0x06.toByte() to intArrayOf(-3, 6, -3, 3, -2, 0, 4, 7, 9, 10),        // Blues
+        0x07.toByte() to intArrayOf(0, 0, 0, 0, 0, 0, -6, -6, -6, -8),        // Classic 2
+        0x08.toByte() to intArrayOf(0, 2, 3, -5, -3, 0, 0, 0, 4, 0)           // Classic / Harp (from 0x07)
     )
 
     fun buildFrame(opcode: Byte, sn: Byte, payload: ByteArray, flags: Byte = FLAG_CMD): ByteArray {
-        val len = 1 + payload.size // sn + payload
+        val len = 1 + payload.size
         val out = ByteArray(3 + 1 + 1 + 2 + len + 1)
         out[0] = HEADER[0]
         out[1] = HEADER[1]
@@ -141,12 +137,14 @@ object RcspProtocol {
             byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte())
         )
 
-    data class BatteryState(val left: Int?, val right: Int?)
+    data class BatteryState(val left: Int?, val right: Int?, val caseBattery: Int?)
 
     /**
-     * Parses L/R battery from either:
+     * Parses L / R / Case battery from either:
      * - 0xC1 response containing TLV `04 00 <L> <R> <Case>`
      * - 0xC2 periodic push ending in `<L> <R> <Case> <checksum> EF`
+     *
+     * Note: <Case> is 0x00 when earbuds are out of the charging case and 1..100 when reported.
      */
     fun parseBatteryFromFrame(frame: ByteArray): BatteryState? {
         if (frame.size < 10) return null
@@ -155,14 +153,15 @@ object RcspProtocol {
 
         return when (opcode) {
             OP_GET_ADV_INFO -> {
-                // Search for TLV marker 04 00 <L> <R> <Case>
                 for (i in 8 until frame.size - 4) {
                     if (frame[i] == 0x04.toByte() && frame[i + 1] == 0x00.toByte()) {
                         val l = frame[i + 2].toInt() and 0x7F
                         val r = frame[i + 3].toInt() and 0x7F
+                        val c = frame[i + 4].toInt() and 0x7F
                         return BatteryState(
                             left = l.takeIf { it in 1..100 },
-                            right = r.takeIf { it in 1..100 }
+                            right = r.takeIf { it in 1..100 },
+                            caseBattery = c.takeIf { it in 1..100 }
                         )
                     }
                 }
@@ -170,13 +169,14 @@ object RcspProtocol {
             }
 
             OP_PUSH_ADV_INFO -> {
-                // 27-byte push: ... <L> <R> <Case> <checksum> EF
                 if (frame.size >= 27) {
                     val l = frame[frame.size - 5].toInt() and 0x7F
                     val r = frame[frame.size - 4].toInt() and 0x7F
+                    val c = frame[frame.size - 3].toInt() and 0x7F
                     BatteryState(
                         left = l.takeIf { it in 1..100 },
-                        right = r.takeIf { it in 1..100 }
+                        right = r.takeIf { it in 1..100 },
+                        caseBattery = c.takeIf { it in 1..100 }
                     )
                 } else null
             }

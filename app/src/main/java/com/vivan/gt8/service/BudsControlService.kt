@@ -86,6 +86,9 @@ class BudsControlService : Service() {
 
         val lText = state.leftBattery?.let { "$it%" } ?: getString(R.string.label_battery_unknown)
         val rText = state.rightBattery?.let { "$it%" } ?: getString(R.string.label_battery_unknown)
+        val batText = state.caseBattery?.let {
+            getString(R.string.battery_format_case, lText, "$it%", rText)
+        } ?: getString(R.string.battery_format, lText, rText)
         val modeLabel = when (state.noiseMode) {
             NoiseMode.NORMAL -> getString(R.string.mode_normal)
             NoiseMode.ANC -> getString(R.string.mode_anc)
@@ -96,7 +99,7 @@ class BudsControlService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_earbuds)
             .setContentTitle(state.deviceName)
-            .setContentText("${getString(R.string.battery_format, lText, rText)}  ·  $modeLabel$gameSuffix")
+            .setContentText("$batText  ·  $modeLabel$gameSuffix")
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

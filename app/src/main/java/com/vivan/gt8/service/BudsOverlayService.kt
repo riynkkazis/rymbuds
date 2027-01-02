@@ -19,21 +19,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,16 +54,14 @@ import com.vivan.gt8.VivanApp
 import com.vivan.gt8.protocol.BudsUiState
 import com.vivan.gt8.protocol.RcspProtocol.NoiseMode
 import com.vivan.gt8.ui.components.AnimatedEarbudsCase
-import com.vivan.gt8.ui.theme.InkPrimary
-import com.vivan.gt8.ui.theme.InkSecondary
-import com.vivan.gt8.ui.theme.PillInactive
+import com.vivan.gt8.ui.theme.BatteryAmber
+import com.vivan.gt8.ui.theme.BatteryGreen
+import com.vivan.gt8.ui.theme.BatteryRed
 import com.vivan.gt8.ui.theme.VivanGt8Theme
-import kotlinx.coroutines.delay
 
 /**
- * Floating bottom-card popup rendered OUTSIDE the app using WindowManager.
- * Plays the exact same procedural AnimatedEarbudsCase animation:
- * starts closed, then opens and floats both earbuds out.
+ * Galaxy Buds-style floating popup shown OUTSIDE the app on Bluetooth connect.
+ * Reflects REAL connection state: closed + radar while connecting, opens & floats when connected.
  */
 class BudsOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
@@ -93,9 +88,7 @@ class BudsOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     }
 
     override fun onDestroy() {
-        overlayView?.let {
-            runCatching { windowManager?.removeView(it) }
-        }
+        overlayView?.let { runCatching { windowManager?.removeView(it) } }
         overlayView = null
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
@@ -156,13 +149,7 @@ private fun OverlayPopupCard(
     onOpenApp: () -> Unit,
     onClose: () -> Unit
 ) {
-    // Starts closed briefly so the user sees the lid open & earbuds float out
-    var animateOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(220)
-        animateOpen = true
-    }
-
+    val cs = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -171,8 +158,8 @@ private fun OverlayPopupCard(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(30.dp),
-            color = Color.White,
-            shadowElevation = 18.dp
+            color = cs.surface,
+            shadowElevation = 20.dp
         ) {
             Column(
                 modifier = Modifier
@@ -190,63 +177,77 @@ private fun OverlayPopupCard(
                             text = state.deviceName,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = InkPrimary
+                            color = cs.onSurface
                         )
-                        Text(
-                            text = stringResource(
-                                if (state.connected) R.string.status_connected else R.string.status_preview
-                            ),
-                            fontSize = 12.sp,
-                            color = InkSecondary
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (state.connecting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(12.dp),
+                                    strokeWidth = 1.6.dp,
+                                    color = cs.secondary
+                                )
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(
+                                text = when {
+                                    state.connected -> stringResource(R.string.status_connected)
+                                    state.connecting -> stringResource(R.string.status_connecting)
+                                    else -> state.errorMessage ?: stringResource(R.string.status_disconnected)
+                                },
+                                fontSize = 12.sp,
+                                color = if (state.errorMessage != null && !state.connected) BatteryRed else cs.onSurfaceVariant
+                            )
+                        }
                     }
                     IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close))
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.action_close),
+                            tint = cs.onSurfaceVariant
+                        )
                     }
                 }
 
                 AnimatedEarbudsCase(
-                    isOpen = animateOpen,
-                    size = 168.dp
+                    isOpen = state.connected,
+                    isConnecting = state.connecting,
+                    size = 176.dp
                 )
 
+                // Thin Galaxy Buds-style battery bars
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OverlayBatteryChip(
-                        side = stringResource(R.string.label_left),
-                        percent = state.leftBattery
-                    )
-                    OverlayBatteryChip(
-                        side = stringResource(R.string.label_right),
-                        percent = state.rightBattery
-                    )
+                    OverlayBatteryBar(stringResource(R.string.label_left), state.leftBattery)
+                    if (state.caseBattery != null) {
+                        OverlayBatteryBar(stringResource(R.string.label_case), state.caseBattery)
+                    }
+                    OverlayBatteryBar(stringResource(R.string.label_right), state.rightBattery)
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // Quick noise mode toggle row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(PillInactive)
+                        .background(cs.surfaceVariant)
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf(
-                        NoiseMode.TRANSPARENCY to R.string.mode_transparency,
+                        NoiseMode.ANC to R.string.mode_anc,
                         NoiseMode.NORMAL to R.string.mode_normal,
-                        NoiseMode.ANC to R.string.mode_anc
+                        NoiseMode.TRANSPARENCY to R.string.mode_transparency
                     ).forEach { (mode, labelRes) ->
-                        val selected = state.noiseMode == mode
+                        val selected = state.noiseMode == mode && state.connected
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (selected) InkPrimary else Color.Transparent)
-                                .clickable { onSelectNoise(mode) }
+                                .background(if (selected) cs.primary else Color.Transparent)
+                                .clickable(enabled = state.connected) { onSelectNoise(mode) }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -254,7 +255,8 @@ private fun OverlayPopupCard(
                                 text = stringResource(labelRes),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (selected) Color.White else InkPrimary
+                                color = if (selected) cs.onPrimary
+                                else cs.onSurface.copy(alpha = if (state.connected) 1f else 0.45f)
                             )
                         }
                     }
@@ -270,7 +272,7 @@ private fun OverlayPopupCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(PillInactive)
+                            .background(cs.surfaceVariant)
                             .clickable(onClick = onOpenApp)
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
@@ -279,14 +281,14 @@ private fun OverlayPopupCard(
                             text = stringResource(R.string.action_open_app),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = InkPrimary
+                            color = cs.onSurface
                         )
                     }
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(InkPrimary)
+                            .background(cs.primary)
                             .clickable(onClick = onClose)
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
@@ -295,7 +297,7 @@ private fun OverlayPopupCard(
                             text = stringResource(R.string.action_close),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White
+                            color = cs.onPrimary
                         )
                     }
                 }
@@ -305,23 +307,38 @@ private fun OverlayPopupCard(
 }
 
 @Composable
-private fun OverlayBatteryChip(side: String, percent: Int?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun OverlayBatteryBar(label: String, percent: Int?) {
+    val cs = MaterialTheme.colorScheme
+    val barColor = when {
+        percent == null -> cs.outline
+        percent <= 20 -> BatteryRed
+        percent <= 40 -> BatteryAmber
+        else -> BatteryGreen
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(PillInactive),
-            contentAlignment = Alignment.Center
+                .width(38.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(cs.surfaceVariant)
         ) {
-            Text(side, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = InkPrimary)
+            if (percent != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction = (percent / 100f).coerceIn(0.05f, 1f))
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(barColor)
+                )
+            }
         }
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = percent?.let { "$it%" } ?: stringResource(R.string.label_battery_unknown),
-            fontSize = 14.sp,
+            text = "$label ${percent?.let { "$it%" } ?: "--"}",
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = InkPrimary
+            color = cs.onSurface
         )
     }
 }

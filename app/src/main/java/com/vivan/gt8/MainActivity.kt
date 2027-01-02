@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* Permissions granted/denied handled gracefully by services */ }
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,12 +48,7 @@ class MainActivity : ComponentActivity() {
                         client.disconnect()
                         stopService(Intent(this, BudsControlService::class.java))
                     },
-                    onTogglePreview = {
-                        client.togglePreviewMode()
-                        if (client.state.value.previewMode) {
-                            startControlNotification()
-                        }
-                    },
+                    onRefreshBattery = { client.refreshBattery() },
                     onShowPopup = {
                         if (Settings.canDrawOverlays(this)) {
                             startService(Intent(this, BudsOverlayService::class.java))
@@ -67,6 +62,7 @@ class MainActivity : ComponentActivity() {
                             )
                         )
                     },
+                    onDismissError = { client.clearError() },
                     onSelectNoiseMode = { client.setNoiseMode(it) },
                     onToggleGameMode = { client.setGameMode(it) },
                     onSetFindPlaying = { client.setFindEarbuds(it) },

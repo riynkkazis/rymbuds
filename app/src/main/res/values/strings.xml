@@ -8,9 +8,11 @@
     <string name="status_connecting">Connecting…</string>
     <string name="status_preview">Preview Mode</string>
     <string name="label_left">L</string>
+    <string name="label_case">C</string>
     <string name="label_right">R</string>
     <string name="label_battery_unknown">--%</string>
     <string name="battery_format">L %1$s · R %2$s</string>
+    <string name="battery_format_case">L %1$s · C %2$s · R %3$s</string>
 
     <!-- Actions -->
     <string name="action_connect">Connect</string>
@@ -66,6 +68,7 @@
     <string name="eq_jazz">Jazz</string>
     <string name="eq_country">Country</string>
     <string name="eq_blues">Blues</string>
+    <string name="eq_classic_alt">Classic II</string>
     <string name="eq_custom">Custom</string>
     <string name="eq_reset">Reset</string>
 

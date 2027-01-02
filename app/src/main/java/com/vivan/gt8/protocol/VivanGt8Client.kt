@@ -35,7 +35,6 @@ interface RcspAuthenticator {
     suspend fun authenticate(input: InputStream, output: OutputStream): Boolean
 }
 
-/** Placeholder authenticator so the project builds cleanly out of the box. */
 class NoOpAuthenticator : RcspAuthenticator {
     override suspend fun authenticate(input: InputStream, output: OutputStream): Boolean = true
 }
@@ -43,10 +42,13 @@ class NoOpAuthenticator : RcspAuthenticator {
 data class BudsUiState(
     val connected: Boolean = false,
     val connecting: Boolean = false,
-    val previewMode: Boolean = false,
+    val statusDetail: String? = null,
+    val errorMessage: String? = null,
     val deviceName: String = "VIVAN Infinity GT8",
+    val deviceAddress: String? = null,
     val leftBattery: Int? = null,
     val rightBattery: Int? = null,
+    val caseBattery: Int? = null,
     val noiseMode: NoiseMode = NoiseMode.NORMAL,
     val gameMode: Boolean = false,
     val findPlaying: Boolean = false,
@@ -60,10 +62,7 @@ data class BudsUiState(
         (EarSide.LEFT to TapGesture.TRIPLE) to TouchAction.PREVIOUS_TRACK,
         (EarSide.RIGHT to TapGesture.TRIPLE) to TouchAction.NEXT_TRACK,
     )
-) {
-    /** True when the animated earbuds case should open and float the earbuds. */
-    val isCaseOpen: Boolean get() = connected || previewMode
-}
+)
 
 class VivanGt8Client(
     private val context: Context,
@@ -72,6 +71,7 @@ class VivanGt8Client(
     companion object {
         private const val TAG = "VivanGt8Client"
         const val TARGET_NAME = "VIVAN Infinity GT8"
+        private const val DIRECT_RFCOMM_CHANNEL = 2
         private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     }
 
@@ -86,83 +86,182 @@ class VivanGt8Client(
 
     private fun nextSn(): Byte = (snCounter++ and 0xFF).toByte()
 
-    fun togglePreviewMode() {
-        _state.update {
-            val next = !it.previewMode
-            it.copy(
-                previewMode = next,
-                leftBattery = if (next && it.leftBattery == null) 40 else it.leftBattery,
-                rightBattery = if (next && it.rightBattery == null) 50 else it.rightBattery
-            )
-        }
-    }
-
     @SuppressLint("MissingPermission")
     fun connectPairedDevice() {
         if (_state.value.connecting || _state.value.connected) return
+
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-        val adapter: BluetoothAdapter = manager.adapter ?: return
-        val target: BluetoothDevice = adapter.bondedDevices
-            .firstOrNull { it.name?.contains("VIVAN", ignoreCase = true) == true }
-            ?: return
+        val adapter: BluetoothAdapter? = manager.adapter
+        if (adapter == null || !adapter.isEnabled) {
+            _state.update { it.copy(errorMessage = "Bluetooth is turned off", connecting = false) }
+            return
+        }
+
+        val target: BluetoothDevice? = runCatching {
+            adapter.bondedDevices.firstOrNull {
+                it.name?.contains("VIVAN", ignoreCase = true) == true
+            }
+        }.getOrNull()
+
+        if (target == null) {
+            _state.update {
+                it.copy(
+                    connecting = false,
+                    errorMessage = "Pair VIVAN Infinity GT8 in Android Bluetooth settings first."
+                )
+            }
+            return
+        }
 
         scope.launch {
-            _state.update { it.copy(connecting = true, deviceName = target.name ?: TARGET_NAME) }
-            runCatching {
-                val rfcomm = target.createRfcommSocketToServiceRecord(SPP_UUID)
-                rfcomm.connect()
+            _state.update {
+                it.copy(
+                    connecting = true,
+                    errorMessage = null,
+                    statusDetail = "Opening RFCOMM channel…",
+                    deviceName = target.name ?: TARGET_NAME,
+                    deviceAddress = target.address
+                )
+            }
+
+            val rfcomm = openRfcommSocket(target)
+            if (rfcomm == null) {
+                _state.update {
+                    it.copy(
+                        connecting = false,
+                        connected = false,
+                        statusDetail = null,
+                        errorMessage = "Could not open RFCOMM connection to ${target.name ?: TARGET_NAME}."
+                    )
+                }
+                return@launch
+            }
+
+            try {
                 socket = rfcomm
                 output = rfcomm.outputStream
-                val ok = authenticator.authenticate(rfcomm.inputStream, rfcomm.outputStream)
-                if (!ok) error("JieLi RCSP authentication failed")
+                _state.update { it.copy(statusDetail = "Authenticating…") }
 
-                _state.update { it.copy(connected = true, connecting = false) }
+                val ok = authenticator.authenticate(rfcomm.inputStream, rfcomm.outputStream)
+                if (!ok) {
+                    error("JieLi RCSP authentication failed")
+                }
+
+                _state.update {
+                    it.copy(
+                        connected = true,
+                        connecting = false,
+                        statusDetail = "Active",
+                        errorMessage = null
+                    )
+                }
                 startReader(rfcomm.inputStream)
                 sendRaw(RcspProtocol.queryAdvInfo(nextSn()))
-            }.onFailure { err ->
-                Log.e(TAG, "RFCOMM connect failed", err)
-                disconnect()
+            } catch (err: Throwable) {
+                Log.e(TAG, "Connection failed", err)
+                disconnect(error = err.message ?: "Connection failed")
             }
         }
     }
 
-    fun disconnect() {
+    /**
+     * Tries standard SPP UUID first, then falls back directly to RFCOMM channel 2
+     * (the exact channel observed in btsnoop_hci.log for VIVAN Infinity GT8).
+     */
+    @SuppressLint("MissingPermission")
+    private fun openRfcommSocket(device: BluetoothDevice): BluetoothSocket? {
+        runCatching {
+            val s = device.createRfcommSocketToServiceRecord(SPP_UUID)
+            s.connect()
+            return s
+        }.onFailure {
+            Log.w(TAG, "SPP UUID connect failed, trying direct channel $DIRECT_RFCOMM_CHANNEL")
+        }
+
+        return runCatching {
+            val method = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+            val s = method.invoke(device, DIRECT_RFCOMM_CHANNEL) as BluetoothSocket
+            s.connect()
+            s
+        }.onFailure {
+            Log.e(TAG, "Direct RFCOMM channel $DIRECT_RFCOMM_CHANNEL failed", it)
+        }.getOrNull()
+    }
+
+    fun disconnect(error: String? = null) {
         readJob?.cancel()
         readJob = null
         runCatching { socket?.close() }
         socket = null
         output = null
-        _state.update { it.copy(connected = false, connecting = false) }
+        _state.update {
+            it.copy(
+                connected = false,
+                connecting = false,
+                statusDetail = null,
+                errorMessage = error
+            )
+        }
+    }
+
+    fun clearError() {
+        _state.update { it.copy(errorMessage = null) }
+    }
+
+    fun refreshBattery() {
+        sendRaw(RcspProtocol.queryAdvInfo(nextSn()))
     }
 
     fun setNoiseMode(mode: NoiseMode) {
+        if (!_state.value.connected) {
+            _state.update { it.copy(errorMessage = "Not connected to earbuds") }
+            return
+        }
         _state.update { it.copy(noiseMode = mode) }
         sendRaw(RcspProtocol.setNoiseMode(nextSn(), mode))
     }
 
     fun setGameMode(enabled: Boolean) {
+        if (!_state.value.connected) {
+            _state.update { it.copy(errorMessage = "Not connected to earbuds") }
+            return
+        }
         _state.update { it.copy(gameMode = enabled) }
         sendRaw(RcspProtocol.setGameMode(nextSn(), enabled))
     }
 
     fun setFindEarbuds(playing: Boolean) {
+        if (!_state.value.connected) {
+            _state.update { it.copy(errorMessage = "Not connected to earbuds") }
+            return
+        }
         _state.update { it.copy(findPlaying = playing) }
         sendRaw(RcspProtocol.setFindEarbuds(nextSn(), playing))
     }
 
     fun setTouchControl(side: EarSide, gesture: TapGesture, action: TouchAction) {
-        _state.update {
-            it.copy(touchMap = it.touchMap + ((side to gesture) to action))
+        if (!_state.value.connected) {
+            _state.update { it.copy(errorMessage = "Not connected to earbuds") }
+            return
         }
+        _state.update { it.copy(touchMap = it.touchMap + ((side to gesture) to action)) }
         sendRaw(RcspProtocol.setTouchControl(nextSn(), side, gesture, action))
     }
 
     fun setEqPreset(presetId: Byte, bands: IntArray) {
+        if (!_state.value.connected) {
+            _state.update { it.copy(errorMessage = "Not connected to earbuds") }
+            return
+        }
         _state.update { it.copy(eqPresetId = presetId, eqBands = bands.toList()) }
         sendRaw(RcspProtocol.setEq(nextSn(), presetId, bands))
     }
 
     fun setEqBand(index: Int, value: Int) {
+        if (!_state.value.connected) {
+            _state.update { it.copy(errorMessage = "Not connected to earbuds") }
+            return
+        }
         val updated = _state.value.eqBands.toMutableList()
         updated[index] = value.coerceIn(-12, 12)
         _state.update { it.copy(eqPresetId = 0x09, eqBands = updated) }
@@ -179,6 +278,7 @@ class VivanGt8Client(
                 }
             }.onFailure { err ->
                 Log.w(TAG, "Write failed: ${err.message}")
+                _state.update { it.copy(errorMessage = "Send failed: ${err.message}") }
             }
         }
     }
@@ -201,7 +301,7 @@ class VivanGt8Client(
     }
 
     private fun drainFrames(stream: ByteArrayOutputStream) {
-        var bytes = stream.toByteArray()
+        val bytes = stream.toByteArray()
         var idx = 0
         while (idx <= bytes.size - 8) {
             if (bytes[idx] == RcspProtocol.HEADER[0] &&
@@ -211,12 +311,11 @@ class VivanGt8Client(
                 val len = ((bytes[idx + 5].toInt() and 0xFF) shl 8) or (bytes[idx + 6].toInt() and 0xFF)
                 val frameEnd = idx + 7 + len + 1
                 if (frameEnd <= bytes.size) {
-                    val frame = bytes.copyOfRange(idx, frameEnd)
-                    handleFrame(frame)
+                    handleFrame(bytes.copyOfRange(idx, frameEnd))
                     idx = frameEnd
                     continue
                 } else {
-                    break // Wait for remaining bytes
+                    break
                 }
             }
             idx++
@@ -232,7 +331,8 @@ class VivanGt8Client(
         _state.update {
             it.copy(
                 leftBattery = battery.left ?: it.leftBattery,
-                rightBattery = battery.right ?: it.rightBattery
+                rightBattery = battery.right ?: it.rightBattery,
+                caseBattery = battery.caseBattery
             )
         }
     }

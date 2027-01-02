@@ -82,9 +82,9 @@ fun AnimatedEarbudsCase(
         val caseH = h * 0.36f
         val caseLeft = (w - caseW) / 2f
         val caseTop = h * 0.54f
-        val corner = caseW * 0.32f
-        val lidH = caseH * 0.48f
-        val lidTopClosed = caseTop - lidH * 0.42f
+        val corner = caseW * 0.30f
+        val lidH = caseH * 0.42f
+        val lidTopClosed = caseTop - lidH * 0.14f
 
         // Pulsing radar rings while searching / connecting
         if (isConnecting && !isOpen) {

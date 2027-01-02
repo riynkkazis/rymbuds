@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -93,7 +95,8 @@ private enum class Page { HOME, TOUCH, EQ, FIND }
 fun HomeScreen(
     state: BudsUiState,
     hasOverlayPermission: Boolean,
-    onConnectClick: () -> Unit,
+    pairedDevices: List<Pair<String, String>> = emptyList(),
+    onConnectClick: (String?) -> Unit,
     onDisconnectClick: () -> Unit,
     onRefreshBattery: () -> Unit,
     onShowPopup: () -> Unit,
@@ -109,14 +112,22 @@ fun HomeScreen(
     var page by remember { mutableStateOf(Page.HOME) }
     val cs = MaterialTheme.colorScheme
 
+    BackHandler(enabled = page != Page.HOME) {
+        if (page == Page.FIND) onSetFindPlaying(false)
+        page = Page.HOME
+    }
+
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding(),
         color = cs.background
     ) {
         when (page) {
             Page.HOME -> BudsDashboard(
                 state = state,
                 hasOverlayPermission = hasOverlayPermission,
+                pairedDevices = pairedDevices,
                 onConnectClick = onConnectClick,
                 onDisconnectClick = onDisconnectClick,
                 onRefreshBattery = onRefreshBattery,
@@ -156,11 +167,13 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BudsDashboard(
     state: BudsUiState,
     hasOverlayPermission: Boolean,
-    onConnectClick: () -> Unit,
+    pairedDevices: List<Pair<String, String>>,
+    onConnectClick: (String?) -> Unit,
     onDisconnectClick: () -> Unit,
     onRefreshBattery: () -> Unit,
     onShowPopup: () -> Unit,
@@ -174,6 +187,7 @@ private fun BudsDashboard(
     onOpenFind: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    var showDevicePicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -319,7 +333,10 @@ private fun BudsDashboard(
                 Spacer(Modifier.height(16.dp))
 
                 Button(
-                    onClick = if (state.connected) onDisconnectClick else onConnectClick,
+                    onClick = {
+                        if (state.connected) onDisconnectClick()
+                        else onConnectClick(state.deviceAddress)
+                    },
                     enabled = !state.connecting,
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -487,7 +504,42 @@ private fun BudsDashboard(
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(24.dp))
+    }
+
+    if (showDevicePicker) {
+        ModalBottomSheet(onDismissRequest = { showDevicePicker = false }) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                Text(
+                    text = "Pilih Perangkat Bluetooth",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.onSurface
+                )
+                Spacer(Modifier.height(12.dp))
+                pairedDevices.forEach { (name, address) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                showDevicePicker = false
+                                onConnectClick(address)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = cs.onSurface)
+                            Text(address, fontSize = 11.sp, color = cs.onSurfaceVariant)
+                        }
+                        Icon(Icons.Rounded.Bluetooth, contentDescription = null, tint = cs.secondary)
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
     }
 }
 
@@ -790,6 +842,15 @@ private fun TouchSettingsScreen(
                             editingTarget = null
                         })
                     }
+                }
+                if (pairedDevices.size > 1 && !state.connected) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Pilih perangkat lain",
+                        fontSize = 12.sp,
+                        color = cs.secondary,
+                        modifier = Modifier.clickable { showDevicePicker = true }
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
             }

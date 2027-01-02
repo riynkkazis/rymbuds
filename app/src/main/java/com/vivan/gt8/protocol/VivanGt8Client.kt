@@ -46,6 +46,7 @@ data class BudsUiState(
     val errorMessage: String? = null,
     val deviceName: String = "VIVAN Infinity GT8",
     val deviceAddress: String? = null,
+    val bluetoothOff: Boolean = false,
     val leftBattery: Int? = null,
     val rightBattery: Int? = null,
     val caseBattery: Int? = null,
@@ -87,27 +88,54 @@ class VivanGt8Client(
     private fun nextSn(): Byte = (snCounter++ and 0xFF).toByte()
 
     @SuppressLint("MissingPermission")
-    fun connectPairedDevice() {
+    fun isBluetoothEnabled(): Boolean {
+        val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        return manager.adapter?.isEnabled == true
+    }
+
+    @SuppressLint("MissingPermission")
+    fun getPairedDevices(): List<Pair<String, String>> {
+        val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        val adapter = manager.adapter ?: return emptyList()
+        return runCatching {
+            adapter.bondedDevices
+                .map { (it.name ?: it.address) to it.address }
+                .sortedWith(compareByDescending<Pair<String, String>> { it.first.contains("GT8", ignoreCase = true) }
+                    .thenByDescending { it.first.contains("VIVAN", ignoreCase = true) }
+                    .thenBy { it.first })
+        }.getOrDefault(emptyList())
+    }
+
+    @SuppressLint("MissingPermission")
+    fun connectPairedDevice(preferredAddress: String? = null) {
         if (_state.value.connecting || _state.value.connected) return
 
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val adapter: BluetoothAdapter? = manager.adapter
         if (adapter == null || !adapter.isEnabled) {
-            _state.update { it.copy(errorMessage = "Bluetooth is turned off", connecting = false) }
+            _state.update {
+                it.copy(
+                    bluetoothOff = true,
+                    errorMessage = "Bluetooth sedang mati — aktifkan untuk menghubungkan.",
+                    connecting = false
+                )
+            }
             return
         }
+        _state.update { it.copy(bluetoothOff = false) }
 
-        val target: BluetoothDevice? = runCatching {
-            adapter.bondedDevices.firstOrNull {
-                it.name?.contains("VIVAN", ignoreCase = true) == true
-            }
-        }.getOrNull()
+        val bonded = runCatching { adapter.bondedDevices.toList() }.getOrDefault(emptyList())
+        val target: BluetoothDevice? = when {
+            preferredAddress != null -> bonded.firstOrNull { it.address == preferredAddress }
+            else -> bonded.firstOrNull { it.name?.contains("GT8", ignoreCase = true) == true }
+                ?: bonded.firstOrNull { it.name?.contains("VIVAN", ignoreCase = true) == true }
+        }
 
         if (target == null) {
             _state.update {
                 it.copy(
                     connecting = false,
-                    errorMessage = "Pair VIVAN Infinity GT8 in Android Bluetooth settings first."
+                    errorMessage = "Pasangkan VIVAN Infinity GT8 di pengaturan Bluetooth terlebih dahulu."
                 )
             }
             return

@@ -1,6 +1,7 @@
 package com.vivan.gt8
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -8,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,12 +25,26 @@ class MainActivity : ComponentActivity() {
 
     private var hasOverlayPermission by mutableStateOf(false)
 
+    private var pendingDeviceAddress: String? = null
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { }
 
+    private val enableBtLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val client = (application as VivanApp).budsClient
+            client.connectPairedDevice(pendingDeviceAddress)
+            pendingDeviceAddress = null
+            startControlNotification()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         requestRuntimePermissions()
         hasOverlayPermission = Settings.canDrawOverlays(this)
 
@@ -40,9 +56,15 @@ class MainActivity : ComponentActivity() {
                 HomeScreen(
                     state = state,
                     hasOverlayPermission = hasOverlayPermission,
-                    onConnectClick = {
-                        client.connectPairedDevice()
-                        startControlNotification()
+                    pairedDevices = client.getPairedDevices(),
+                    onConnectClick = { address ->
+                        if (!client.isBluetoothEnabled()) {
+                            pendingDeviceAddress = address
+                            enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                        } else {
+                            client.connectPairedDevice(address)
+                            startControlNotification()
+                        }
                     },
                     onDisconnectClick = {
                         client.disconnect()

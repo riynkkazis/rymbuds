@@ -1,4 +1,4 @@
-name: Build Signed APK
+name: Build Android APK
 
 on:
   push:
@@ -8,57 +8,48 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
 
-      - name: Decode Keystore from Secrets
-        id: keystore
+      - name: Decode release keystore
         env:
           RYM_KEYSTORE: ${{ secrets.RYM_KEYSTORE }}
         run: |
           if [ -n "$RYM_KEYSTORE" ]; then
-            echo "$RYM_KEYSTORE" | tr -d '[:space:]' | base64 -d > "$GITHUB_WORKSPACE/app/release.keystore"
-            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "$RYM_KEYSTORE" | base64 --decode > android/release.keystore
           else
-            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "RYM_KEYSTORE secret is empty; falling back to debug signing."
           fi
 
-      - name: Build Signed Release APK
-        if: steps.keystore.outputs.has_keystore == 'true'
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build Release APK
         env:
-          KEYSTORE_FILE: release.keystore
-          KEYSTORE_PASSWORD: ${{ secrets.RYM_STORE_PASS }}
-          KEY_ALIAS: ${{ secrets.RYM_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.RYM_KEY_PASS }}
-        run: gradle :app:assembleRelease --stacktrace
+          RYM_STORE_FILE: release.keystore
+          RYM_STORE_PASS: ${{ secrets.RYM_STORE_PASS }}
+          RYM_KEY_ALIAS: ${{ secrets.RYM_KEY_ALIAS }}
+          RYM_KEY_PASS: ${{ secrets.RYM_KEY_PASS }}
+        run: |
+          if [ -f android/release.keystore ]; then
+            ./gradlew :android:assembleRelease --no-daemon
+          else
+            unset RYM_STORE_FILE RYM_STORE_PASS RYM_KEY_ALIAS RYM_KEY_PASS
+            ./gradlew :android:assembleRelease --no-daemon
+          fi
 
-      - name: Build Debug APK (fallback if keystore empty)
-        if: steps.keystore.outputs.has_keystore != 'true'
-        run: gradle :app:assembleDebug --stacktrace
-
-      - name: Upload Release APK
-        if: steps.keystore.outputs.has_keystore == 'true'
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: VivanGt8-release-apk
-          path: app/build/outputs/apk/release/*.apk
-
-      - name: Upload Debug APK
-        if: steps.keystore.outputs.has_keystore != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: VivanGt8-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: blazbuds-vivan-gt8-apk
+          path: android/build/outputs/apk/release/*.apk

@@ -1,0 +1,80 @@
+<resources>
+    <string name="app_name">GT8 Buds</string>
+    <string name="device_name">VIVAN Infinity GT8</string>
+
+    <!-- Status -->
+    <string name="status_connected">Terhubung</string>
+    <string name="status_disconnected">Tidak Terhubung</string>
+    <string name="status_connecting">Menghubungkan…</string>
+    <string name="status_preview">Mode Preview</string>
+    <string name="label_left">L</string>
+    <string name="label_right">R</string>
+    <string name="label_battery_unknown">--%</string>
+    <string name="battery_format">L %1$s · R %2$s</string>
+
+    <!-- Actions -->
+    <string name="action_connect">Hubungkan</string>
+    <string name="action_disconnect">Putuskan</string>
+    <string name="action_preview_popup">Tes Popup</string>
+    <string name="action_toggle_preview">Tes Animasi</string>
+    <string name="action_close">Tutup</string>
+    <string name="action_open_app">Buka Aplikasi</string>
+    <string name="action_grant_overlay">Izinkan Popup Luar</string>
+    <string name="action_back">Kembali</string>
+
+    <!-- Noise control -->
+    <string name="section_noise_control">Kontrol Kebisingan</string>
+    <string name="mode_transparency">Transparan</string>
+    <string name="mode_normal">Standar</string>
+    <string name="mode_anc">ANC</string>
+
+    <!-- Main cards -->
+    <string name="card_touch_title">Pengaturan Tombol</string>
+    <string name="card_touch_sub">Kontrol sentuh gerakan</string>
+    <string name="card_eq_title">Ekualiser</string>
+    <string name="card_eq_sub">Penyesuaian 10-band</string>
+    <string name="card_find_title">Temukan Perangkat</string>
+    <string name="card_find_sub">Bunyikan audio untuk mencari earbud</string>
+    <string name="card_game_title">Mode Game</string>
+    <string name="card_game_sub">Mode latensi rendah</string>
+    <string name="game_on">AKTIF</string>
+    <string name="game_off">MATI</string>
+    <string name="find_play">Bunyikan</string>
+    <string name="find_stop">Hentikan</string>
+
+    <!-- Touch controls -->
+    <string name="touch_single">Ketuk satu kali</string>
+    <string name="touch_double">Ketuk dua kali</string>
+    <string name="touch_triple">Ketuk tiga kali</string>
+    <string name="side_left">Kiri</string>
+    <string name="side_right">Kanan</string>
+    <string name="act_none">Tidak Ada</string>
+    <string name="act_voice">Asisten Suara</string>
+    <string name="act_prev">Lagu Sebelumnya</string>
+    <string name="act_next">Lagu Berikutnya</string>
+    <string name="act_play_pause">Putar / Jeda</string>
+    <string name="act_vol_up">Perbesar Volume</string>
+    <string name="act_vol_down">Perkecil Volume</string>
+    <string name="act_game_mode">Mode Game</string>
+    <string name="act_anc_cycle">Ganti ANC</string>
+
+    <!-- Equalizer -->
+    <string name="eq_default">Default</string>
+    <string name="eq_classic">Klasik</string>
+    <string name="eq_pop">Pop</string>
+    <string name="eq_rock">Rock</string>
+    <string name="eq_jazz">Jazz</string>
+    <string name="eq_country">Country</string>
+    <string name="eq_blues">Blues</string>
+    <string name="eq_custom">Kustom</string>
+    <string name="eq_reset">Atur Ulang</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">Kontrol Earbuds</string>
+    <string name="notif_channel_desc">Baterai langsung serta kontrol cepat ANC / Mode Game</string>
+    <string name="notif_game_short">Game</string>
+
+    <!-- Settings / Auth -->
+    <string name="perm_overlay_hint">Izinkan \"Tampilkan di atas aplikasi lain\" agar popup animasi muncul di luar aplikasi saat earbuds terhubung.</string>
+    <string name="auth_notice">Catatan: Kontrol RFCOMM langsung memerlukan implementasi RcspAuthenticator untuk handshake 16-byte JieLi.</string>
+</resources>
